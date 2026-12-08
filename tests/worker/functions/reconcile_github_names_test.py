@@ -136,7 +136,7 @@ async def _stored_page(
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("github_app")
 async def test_reconcile_heals_offline_rename(
-    worker_ctx: dict[str, Any], respx_mock: respx.Router
+    worker_ctx: dict[str, Any], httpx2_mock: respx.Router
 ) -> None:
     """The cron heals a repository renamed while Times Square was offline,
     committing the new names to every one of the repository's pages.
@@ -144,7 +144,7 @@ async def test_reconcile_heals_offline_rename(
     process_context = worker_ctx["process_context"]
     await _add_pages(process_context, [_page("first"), _page("second")])
     mock_github_repository_by_id(
-        respx_mock,
+        httpx2_mock,
         repository_id=REPOSITORY_ID,
         installation_id=INSTALLATION_ID,
         owner=OWNER,
@@ -170,7 +170,7 @@ async def test_reconcile_heals_offline_rename(
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("github_app")
 async def test_reconcile_logs_but_keeps_missing_repository(
-    worker_ctx: dict[str, Any], respx_mock: respx.Router
+    worker_ctx: dict[str, Any], httpx2_mock: respx.Router
 ) -> None:
     """A repository GitHub answers 404 for is logged and left alone: the cron
     never deletes pages, because a deleted repository and an uninstalled app
@@ -178,7 +178,7 @@ async def test_reconcile_logs_but_keeps_missing_repository(
     """
     process_context = worker_ctx["process_context"]
     await _add_pages(process_context, [_page("kept")])
-    respx_mock.post(
+    httpx2_mock.post(
         "https://api.github.com/app/installations/"
         f"{INSTALLATION_ID}/access_tokens"
     ).mock(
@@ -187,7 +187,7 @@ async def test_reconcile_logs_but_keeps_missing_repository(
             json={"token": "installation-token", "expires_at": "2100-01-01"},
         )
     )
-    respx_mock.get(
+    httpx2_mock.get(
         f"https://api.github.com/repositories/{REPOSITORY_ID}"
     ).mock(return_value=Response(404, json={"message": "Not Found"}))
 
@@ -208,16 +208,16 @@ async def test_reconcile_logs_but_keeps_missing_repository(
 
 @pytest.mark.asyncio
 async def test_reconcile_skipped_without_github_app(
-    worker_ctx: dict[str, Any], respx_mock: respx.Router
+    worker_ctx: dict[str, Any], httpx2_mock: respx.Router
 ) -> None:
     """Without a configured GitHub App there is nothing to reconcile against,
     so the cron reports that and makes no API calls.
 
-    ``respx_mock`` with no routes registered means any outbound HTTP call
+    ``httpx2_mock`` with no routes registered means any outbound HTTP call
     fails the test.
     """
     await _add_pages(worker_ctx["process_context"], [_page("page")])
 
     await reconcile_github_names(worker_ctx)
 
-    assert respx_mock.calls.call_count == 0
+    assert httpx2_mock.calls.call_count == 0

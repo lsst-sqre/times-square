@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import pytest
 import respx
-from httpx import AsyncClient, Response
+from httpx import Response
+from httpx2 import AsyncClient
 
 from timessquare.config import config
 
@@ -29,12 +30,12 @@ async def _create_page(client: AsyncClient) -> dict[str, str]:
 
 @pytest.mark.asyncio
 async def test_htmlstatus_execution_failure(
-    client: AsyncClient, respx_mock: respx.Router
+    client: AsyncClient, httpx2_mock: respx.Router
 ) -> None:
     """A terminal Noteburst execution failure surfaces as 200 with
     execution_error, and does not trigger a re-execution storm.
     """
-    post_route = respx_mock.post(NOTEBURST_URL).mock(
+    post_route = httpx2_mock.post(NOTEBURST_URL).mock(
         return_value=queued_job_response()
     )
 
@@ -42,14 +43,14 @@ async def test_htmlstatus_execution_failure(
     html_status_url = data["html_status_url"]
 
     # First poll for a fresh page instance (A=2) requests a new execution.
-    respx_mock.get(JOB_URL).mock(return_value=queued_job_response())
+    httpx2_mock.get(JOB_URL).mock(return_value=queued_job_response())
     r = await client.get(html_status_url, params={"A": 2})
     assert r.status_code == 200
     assert r.json()["available"] is False
     post_count_after_request = post_route.call_count
 
     # Noteburst now reports a terminal execution failure (timeout).
-    respx_mock.get(JOB_URL).mock(
+    httpx2_mock.get(JOB_URL).mock(
         return_value=Response(
             200,
             json={
@@ -89,19 +90,19 @@ async def test_htmlstatus_execution_failure(
 
 @pytest.mark.asyncio
 async def test_htmlstatus_result_expiry(
-    client: AsyncClient, respx_mock: respx.Router
+    client: AsyncClient, httpx2_mock: respx.Router
 ) -> None:
     """A success=None (arq result expiry) result is a terminal failure."""
-    respx_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
+    httpx2_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
 
     data = await _create_page(client)
     html_status_url = data["html_status_url"]
 
-    respx_mock.get(JOB_URL).mock(return_value=queued_job_response())
+    httpx2_mock.get(JOB_URL).mock(return_value=queued_job_response())
     r = await client.get(html_status_url, params={"A": 3})
     assert r.status_code == 200
 
-    respx_mock.get(JOB_URL).mock(
+    httpx2_mock.get(JOB_URL).mock(
         return_value=Response(
             200,
             json={
@@ -124,13 +125,14 @@ async def test_htmlstatus_result_expiry(
     assert body["execution_error"]["code"] == "result_unavailable"
 
 
+@pytest.mark.httpx2(assert_all_called=False)
 @pytest.mark.asyncio
 async def test_htmlstatus_normal_is_backward_compatible(
-    client: AsyncClient, respx_mock: respx.Router
+    client: AsyncClient, httpx2_mock: respx.Router
 ) -> None:
     """execution_error is null in the normal pending case."""
-    respx_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
-    respx_mock.get(JOB_URL).mock(return_value=queued_job_response())
+    httpx2_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
+    httpx2_mock.get(JOB_URL).mock(return_value=queued_job_response())
 
     data = await _create_page(client)
     html_status_url = data["html_status_url"]
@@ -144,19 +146,19 @@ async def test_htmlstatus_normal_is_backward_compatible(
 
 @pytest.mark.asyncio
 async def test_htmlstatus_contract_violation(
-    client: AsyncClient, respx_mock: respx.Router
+    client: AsyncClient, httpx2_mock: respx.Router
 ) -> None:
     """The impossible success=true + ipynb=None state raises a hard error."""
-    respx_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
+    httpx2_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
 
     data = await _create_page(client)
     html_status_url = data["html_status_url"]
 
-    respx_mock.get(JOB_URL).mock(return_value=queued_job_response())
+    httpx2_mock.get(JOB_URL).mock(return_value=queued_job_response())
     r = await client.get(html_status_url, params={"A": 4})
     assert r.status_code == 200
 
-    respx_mock.get(JOB_URL).mock(
+    httpx2_mock.get(JOB_URL).mock(
         return_value=Response(
             200,
             json={

@@ -144,13 +144,13 @@ async def _stored_page(
 
 @pytest.mark.asyncio
 async def test_repo_transferred_within_accepted_orgs(
-    worker_ctx: dict[str, Any], respx_mock: respx.Router
+    worker_ctx: dict[str, Any], httpx2_mock: respx.Router
 ) -> None:
     """A transfer to an accepted owner rewrites the owner, owner ID, and
     repository name on the repository's pages, matching them by repository ID
     alone.
 
-    ``respx_mock`` with no routes registered means any outbound HTTP call —
+    ``httpx2_mock`` with no routes registered means any outbound HTTP call —
     a Noteburst execution or a GitHub content fetch — fails the test.
     """
     process_context = worker_ctx["process_context"]
@@ -173,13 +173,13 @@ async def test_repo_transferred_within_accepted_orgs(
     other = await _stored_page(process_context, "elsewhere")
     assert other.github_owner == OLD_OWNER
 
-    assert respx_mock.calls.call_count == 0
+    assert httpx2_mock.calls.call_count == 0
     worker_ctx["slack"].post.assert_not_called()
 
 
 @pytest.mark.asyncio
 async def test_repo_transferred_has_no_name_fallback(
-    worker_ctx: dict[str, Any], respx_mock: respx.Router
+    worker_ctx: dict[str, Any], httpx2_mock: respx.Router
 ) -> None:
     """Pages that predate ID capture are not swept up by a transfer: GitHub
     frees the old owner/repo name pair immediately, so a name-keyed match
@@ -193,12 +193,12 @@ async def test_repo_transferred_has_no_name_fallback(
     page = await _stored_page(process_context, "unbackfilled")
     assert page.github_owner == OLD_OWNER
     assert page.github_repo == "old-name"
-    assert respx_mock.calls.call_count == 0
+    assert httpx2_mock.calls.call_count == 0
 
 
 @pytest.mark.asyncio
 async def test_repo_transferred_to_unaccepted_owner_soft_deletes(
-    worker_ctx: dict[str, Any], respx_mock: respx.Router
+    worker_ctx: dict[str, Any], httpx2_mock: respx.Router
 ) -> None:
     """A transfer to an owner outside ``TS_GITHUB_ORGS`` soft-deletes the
     repository's pages, the same as uninstalling the app from it.
@@ -223,13 +223,13 @@ async def test_repo_transferred_to_unaccepted_owner_soft_deletes(
     other = await _stored_page(process_context, "elsewhere")
     assert other.date_deleted is None
 
-    assert respx_mock.calls.call_count == 0
+    assert httpx2_mock.calls.call_count == 0
     worker_ctx["slack"].post.assert_not_called()
 
 
 @pytest.mark.asyncio
 async def test_repo_transferred_logs_affected_count(
-    worker_ctx: dict[str, Any], respx_mock: respx.Router
+    worker_ctx: dict[str, Any], httpx2_mock: respx.Router
 ) -> None:
     """The task logs how many pages the transfer affected."""
     await _add_pages(

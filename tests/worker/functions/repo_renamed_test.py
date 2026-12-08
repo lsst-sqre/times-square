@@ -134,12 +134,12 @@ async def _stored_repo_name(
 
 @pytest.mark.asyncio
 async def test_repo_renamed_flips_names(
-    worker_ctx: dict[str, Any], respx_mock: respx.Router
+    worker_ctx: dict[str, Any], httpx2_mock: respx.Router
 ) -> None:
     """The task renames the repository's pages by ID and through the old
     name for pages that have no ID yet, leaving other repositories alone.
 
-    ``respx_mock`` with no routes registered means any outbound HTTP call —
+    ``httpx2_mock`` with no routes registered means any outbound HTTP call —
     a Noteburst execution or a GitHub content fetch — fails the test.
     """
     process_context = worker_ctx["process_context"]
@@ -157,13 +157,13 @@ async def test_repo_renamed_flips_names(
     assert await _stored_repo_name(process_context, "by-id") == NEW_REPO
     assert await _stored_repo_name(process_context, "unbackfilled") == NEW_REPO
     assert await _stored_repo_name(process_context, "impostor") == OLD_REPO
-    assert respx_mock.calls.call_count == 0
+    assert httpx2_mock.calls.call_count == 0
     worker_ctx["slack"].post.assert_not_called()
 
 
 @pytest.mark.asyncio
 async def test_repo_renamed_logs_affected_count(
-    worker_ctx: dict[str, Any], respx_mock: respx.Router
+    worker_ctx: dict[str, Any], httpx2_mock: respx.Router
 ) -> None:
     """The task logs how many pages the rename affected."""
     await _add_pages(

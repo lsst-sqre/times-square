@@ -9,7 +9,7 @@ import pytest
 from timessquare.config import config
 
 if TYPE_CHECKING:
-    from httpx import AsyncClient
+    from httpx2 import AsyncClient
 
 
 @pytest.mark.asyncio

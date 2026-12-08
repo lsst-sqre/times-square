@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import httpx
+import httpx2
 import pytest
 import respx
 from gidgethub.httpx import GitHubAPI
@@ -24,7 +24,7 @@ from timessquare.storage.github.settingsfiles import RepositorySettingsFile
 
 @pytest.mark.asyncio
 async def test_repository_git_tree(
-    github_client: GitHubAPI, respx_mock: respx.Router
+    github_client: GitHubAPI, httpx2_mock: respx.Router
 ) -> None:
     """Test that GitHubRepositoryCheckout.get_git_tree() calls the tree URL
     with the ``?recursive=1`` query string.
@@ -50,8 +50,8 @@ async def test_repository_git_tree(
         ),
     )
 
-    # respx_mock
-    respx_mock.get(
+    # httpx2_mock
+    httpx2_mock.get(
         "https://api.github.com/repos/lsst-sqre/rsp_broadcast/git/trees/"
         "46372dfa5a432026d68d262899755ef0333ef8c0?recursive=1"
     ).mock(return_value=Response(200, json=json.loads(json_path.read_text())))
@@ -64,10 +64,10 @@ async def test_repository_git_tree(
 @pytest.mark.asyncio
 async def test_get_git_tree_retries_transient_error(
     github_client: GitHubAPI,
-    respx_mock: respx.Router,
+    httpx2_mock: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A transient httpx error while fetching the git tree is retried and
+    """A transient HTTPX2 error while fetching the git tree is retried and
     the checkout recovers (proves the retry helper is wired into the
     GitHub reads).
     """
@@ -96,12 +96,12 @@ async def test_get_git_tree_retries_transient_error(
         ),
     )
 
-    route = respx_mock.get(
+    route = httpx2_mock.get(
         "https://api.github.com/repos/lsst-sqre/rsp_broadcast/git/trees/"
         "46372dfa5a432026d68d262899755ef0333ef8c0?recursive=1"
     )
     route.side_effect = [
-        httpx.ReadTimeout("slow"),
+        httpx2.ReadTimeout("slow"),
         Response(200, json=json.loads(json_path.read_text())),
     ]
 
@@ -137,7 +137,7 @@ async def test_recursive_git_tree_find_notebooks() -> None:
 
 @pytest.mark.asyncio
 async def test_create_captures_github_ids(
-    github_client: GitHubAPI, respx_mock: respx.Router
+    github_client: GitHubAPI, httpx2_mock: respx.Router
 ) -> None:
     """Test that GitHubRepositoryCheckout.create() captures the stable
     numeric GitHub IDs when the repository payload carries them.
@@ -147,7 +147,7 @@ async def test_create_captures_github_ids(
         .parent.joinpath("../data/times-square-demo/settings-blob.json")
         .read_text()
     )
-    respx_mock.get(
+    httpx2_mock.get(
         "https://api.github.com/repos/lsst-sqre/times-square-demo/contents/"
         "times-square.yaml?ref=abc123"
     ).mock(return_value=Response(200, json=settings_blob))

@@ -159,7 +159,7 @@ def _successful_job(ipynb: str) -> Response:
 
 @pytest.mark.asyncio
 async def test_terminal_failure_deletes_job_and_guards_reexecution(
-    page_service: PageService, respx_mock: respx.Router
+    page_service: PageService, httpx2_mock: respx.Router
 ) -> None:
     """On a terminal Noteburst failure, the stale job record is deleted, the
     failure is cached, and later polls do not re-request execution.
@@ -172,12 +172,12 @@ async def test_terminal_failure_deletes_job_and_guards_reexecution(
 
     page_instance = PageInstanceModel(page=page, values={"A": 2})
 
-    post_route = respx_mock.post(NOTEBURST_URL).mock(
+    post_route = httpx2_mock.post(NOTEBURST_URL).mock(
         return_value=queued_job_response()
     )
 
     # First status request enqueues a new execution and stores a job.
-    respx_mock.get(JOB_URL).mock(return_value=queued_job_response())
+    httpx2_mock.get(JOB_URL).mock(return_value=queued_job_response())
     status = await page_service.get_html_and_status(
         name=page.name, query_params={"A": 2}
     )
@@ -190,7 +190,7 @@ async def test_terminal_failure_deletes_job_and_guards_reexecution(
     posts_after_request = post_route.call_count
 
     # Noteburst reports a terminal failure.
-    respx_mock.get(JOB_URL).mock(return_value=_failed_job())
+    httpx2_mock.get(JOB_URL).mock(return_value=_failed_job())
     status = await page_service.get_html_and_status(
         name=page.name, query_params={"A": 2}
     )
@@ -219,7 +219,7 @@ async def test_terminal_failure_deletes_job_and_guards_reexecution(
 
 @pytest.mark.asyncio
 async def test_explicit_rerun_clears_cached_failure(
-    page_service: PageService, respx_mock: respx.Router
+    page_service: PageService, httpx2_mock: respx.Router
 ) -> None:
     """Requesting a fresh execution clears a cached terminal failure, so the
     terminal state does not mask a re-run of a fixed notebook.
@@ -232,23 +232,23 @@ async def test_explicit_rerun_clears_cached_failure(
 
     page_instance = PageInstanceModel(page=page, values={"A": 2})
 
-    post_route = respx_mock.post(NOTEBURST_URL).mock(
+    post_route = httpx2_mock.post(NOTEBURST_URL).mock(
         return_value=queued_job_response()
     )
 
     # Drive the page instance into a cached terminal failure.
-    respx_mock.get(JOB_URL).mock(return_value=queued_job_response())
+    httpx2_mock.get(JOB_URL).mock(return_value=queued_job_response())
     await page_service.get_html_and_status(
         name=page.name, query_params={"A": 2}
     )
-    respx_mock.get(JOB_URL).mock(return_value=_failed_job())
+    httpx2_mock.get(JOB_URL).mock(return_value=_failed_job())
     status = await page_service.get_html_and_status(
         name=page.name, query_params={"A": 2}
     )
     assert status.execution_error is not None
 
     # An explicit re-run request clears the cached failure.
-    respx_mock.get(JOB_URL).mock(return_value=queued_job_response())
+    httpx2_mock.get(JOB_URL).mock(return_value=queued_job_response())
     await page_service.request_noteburst_execution(page_instance)
     assert (
         await page_service._execution_failure_store.get_instance(
@@ -270,7 +270,7 @@ async def test_explicit_rerun_clears_cached_failure(
 
 @pytest.mark.asyncio
 async def test_live_job_takes_precedence_over_cached_failure(
-    page_service: PageService, respx_mock: respx.Router
+    page_service: PageService, httpx2_mock: respx.Router
 ) -> None:
     """A live Noteburst job record wins over a cached terminal failure, so a
     marker written by a concurrent poll cannot hide a fresh execution.
@@ -283,16 +283,16 @@ async def test_live_job_takes_precedence_over_cached_failure(
 
     page_instance = PageInstanceModel(page=page, values={"A": 2})
 
-    post_route = respx_mock.post(NOTEBURST_URL).mock(
+    post_route = httpx2_mock.post(NOTEBURST_URL).mock(
         return_value=queued_job_response()
     )
 
     # Drive the page instance into a cached terminal failure.
-    respx_mock.get(JOB_URL).mock(return_value=queued_job_response())
+    httpx2_mock.get(JOB_URL).mock(return_value=queued_job_response())
     await page_service.get_html_and_status(
         name=page.name, query_params={"A": 2}
     )
-    respx_mock.get(JOB_URL).mock(return_value=_failed_job())
+    httpx2_mock.get(JOB_URL).mock(return_value=_failed_job())
     status = await page_service.get_html_and_status(
         name=page.name, query_params={"A": 2}
     )
@@ -301,7 +301,7 @@ async def test_live_job_takes_precedence_over_cached_failure(
 
     # Simulate the race: a fresh execution stores a new job record, then a
     # concurrent poll of the old job re-writes the failure marker.
-    respx_mock.get(JOB_URL).mock(return_value=queued_job_response())
+    httpx2_mock.get(JOB_URL).mock(return_value=queued_job_response())
     await page_service.request_noteburst_execution(page_instance)
     await page_service._execution_failure_store.store_failure(
         failure=failure, page_id=page_instance.id
@@ -353,7 +353,7 @@ async def _first_event_payload(
 
 @pytest.mark.asyncio
 async def test_events_terminal_failure(
-    page_service: PageService, respx_mock: respx.Router
+    page_service: PageService, httpx2_mock: respx.Router
 ) -> None:
     """The SSE events stream emits a terminal event carrying execution_error
     for a failed execution and performs the same cleanup as the interactive
@@ -366,10 +366,10 @@ async def test_events_terminal_failure(
     await page_service.add_page_to_store(page)
     page_instance = PageInstanceModel(page=page, values={"A": 2})
 
-    respx_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
+    httpx2_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
 
     # Seed a Noteburst job record (the SSE iterator only reads existing jobs).
-    respx_mock.get(JOB_URL).mock(return_value=queued_job_response())
+    httpx2_mock.get(JOB_URL).mock(return_value=queued_job_response())
     await page_service.get_html_and_status(
         name=page.name, query_params={"A": 2}
     )
@@ -379,7 +379,7 @@ async def test_events_terminal_failure(
     )
 
     # Noteburst now reports a terminal execution failure.
-    respx_mock.get(JOB_URL).mock(return_value=_failed_job())
+    httpx2_mock.get(JOB_URL).mock(return_value=_failed_job())
 
     payload = await _first_event_payload(
         page_service, name=page.name, query_params={"A": 2}
@@ -409,7 +409,7 @@ async def test_events_terminal_failure(
 
 @pytest.mark.asyncio
 async def test_events_normal_has_null_execution_error(
-    page_service: PageService, respx_mock: respx.Router
+    page_service: PageService, httpx2_mock: respx.Router
 ) -> None:
     """execution_error is null on the SSE payload in the normal pending
     case (backward compatible).
@@ -420,8 +420,8 @@ async def test_events_normal_has_null_execution_error(
     )
     await page_service.add_page_to_store(page)
 
-    respx_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
-    respx_mock.get(JOB_URL).mock(return_value=queued_job_response())
+    httpx2_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
+    httpx2_mock.get(JOB_URL).mock(return_value=queued_job_response())
     await page_service.get_html_and_status(
         name=page.name, query_params={"A": 2}
     )
@@ -434,7 +434,7 @@ async def test_events_normal_has_null_execution_error(
 
 @pytest.mark.asyncio
 async def test_events_stale_html_survives_failed_background_refresh(
-    page_service: PageService, respx_mock: respx.Router
+    page_service: PageService, httpx2_mock: respx.Router
 ) -> None:
     """While stale HTML is cached, a background refresh that fails does not
     turn the SSE stream terminal: the stream keeps reporting the cached HTML,
@@ -448,14 +448,14 @@ async def test_events_stale_html_survives_failed_background_refresh(
     await page_service.add_page_to_store(page)
     page_instance = PageInstanceModel(page=page, values={"A": 2})
 
-    respx_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
+    httpx2_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
 
     # Render and cache HTML for the page instance.
-    respx_mock.get(JOB_URL).mock(return_value=queued_job_response())
+    httpx2_mock.get(JOB_URL).mock(return_value=queued_job_response())
     await page_service.get_html_and_status(
         name=page.name, query_params={"A": 2}
     )
-    respx_mock.get(JOB_URL).mock(return_value=_successful_job(ipynb))
+    httpx2_mock.get(JOB_URL).mock(return_value=_successful_job(ipynb))
     status = await page_service.get_html_and_status(
         name=page.name, query_params={"A": 2}
     )
@@ -463,11 +463,11 @@ async def test_events_stale_html_survives_failed_background_refresh(
 
     # A background refresh (as from soft_delete_html) puts a new job in flight
     # while the stale HTML stays cached...
-    respx_mock.get(JOB_URL).mock(return_value=queued_job_response())
+    httpx2_mock.get(JOB_URL).mock(return_value=queued_job_response())
     await page_service.request_noteburst_execution(page_instance)
 
     # ...and that refresh job completes as a terminal failure.
-    respx_mock.get(JOB_URL).mock(return_value=_failed_job())
+    httpx2_mock.get(JOB_URL).mock(return_value=_failed_job())
 
     payload = await _first_event_payload(
         page_service, name=page.name, query_params={"A": 2}
@@ -492,7 +492,7 @@ async def test_events_stale_html_survives_failed_background_refresh(
 
 @pytest.mark.asyncio
 async def test_events_live_job_takes_precedence_over_cached_failure(
-    page_service: PageService, respx_mock: respx.Router
+    page_service: PageService, httpx2_mock: respx.Router
 ) -> None:
     """On the SSE stream a live Noteburst job record wins over a cached
     terminal failure, so a marker written by a concurrent poll of a superseded
@@ -505,10 +505,10 @@ async def test_events_live_job_takes_precedence_over_cached_failure(
     await page_service.add_page_to_store(page)
     page_instance = PageInstanceModel(page=page, values={"A": 2})
 
-    respx_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
+    httpx2_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
 
     # A pending job is in flight...
-    respx_mock.get(JOB_URL).mock(return_value=queued_job_response())
+    httpx2_mock.get(JOB_URL).mock(return_value=queued_job_response())
     await page_service.get_html_and_status(
         name=page.name, query_params={"A": 2}
     )
@@ -572,7 +572,7 @@ async def _build_payload(
 
 @pytest.mark.asyncio
 async def test_build_events_payload_no_state(
-    page_service: PageService, respx_mock: respx.Router
+    page_service: PageService, httpx2_mock: respx.Router
 ) -> None:
     """With no job in flight and no cached HTML, the payload reports an
     all-null state and the bare HTML URL.
@@ -595,15 +595,15 @@ async def test_build_events_payload_no_state(
 
 @pytest.mark.asyncio
 async def test_build_events_payload_in_flight_job(
-    page_service: PageService, respx_mock: respx.Router
+    page_service: PageService, httpx2_mock: respx.Router
 ) -> None:
     """With a Noteburst job in flight, the payload reports the job's status
     and submission time and no HTML.
     """
     page = await _create_demo_page(page_service)
 
-    respx_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
-    respx_mock.get(JOB_URL).mock(return_value=_queued_job())
+    httpx2_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
+    httpx2_mock.get(JOB_URL).mock(return_value=_queued_job())
     await page_service.get_html_and_status(
         name=page.name, query_params={"A": 2}
     )
@@ -622,7 +622,7 @@ async def test_build_events_payload_in_flight_job(
 
 @pytest.mark.asyncio
 async def test_build_events_payload_cached_html(
-    page_service: PageService, respx_mock: respx.Router
+    page_service: PageService, httpx2_mock: respx.Router
 ) -> None:
     """With HTML cached for the page instance, the payload reports a complete
     execution and the HTML's hash and URL.
@@ -630,12 +630,12 @@ async def test_build_events_payload_cached_html(
     ipynb = (Path(__file__).parent.parent / "data" / "demo.ipynb").read_text()
     page = await _create_demo_page(page_service)
 
-    respx_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
-    respx_mock.get(JOB_URL).mock(return_value=queued_job_response())
+    httpx2_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
+    httpx2_mock.get(JOB_URL).mock(return_value=queued_job_response())
     await page_service.get_html_and_status(
         name=page.name, query_params={"A": 2}
     )
-    respx_mock.get(JOB_URL).mock(return_value=_successful_job(ipynb))
+    httpx2_mock.get(JOB_URL).mock(return_value=_successful_job(ipynb))
     status = await page_service.get_html_and_status(
         name=page.name, query_params={"A": 2}
     )
@@ -658,7 +658,7 @@ async def test_build_events_payload_cached_html(
 
 @pytest.mark.asyncio
 async def test_build_events_payload_terminal_failure(
-    page_service: PageService, respx_mock: respx.Router
+    page_service: PageService, httpx2_mock: respx.Router
 ) -> None:
     """When Noteburst reports a terminal failure, the payload carries the
     execution error and the stale job record is cleaned up.
@@ -666,12 +666,12 @@ async def test_build_events_payload_terminal_failure(
     page = await _create_demo_page(page_service)
     page_instance = PageInstanceModel(page=page, values={"A": 2})
 
-    respx_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
-    respx_mock.get(JOB_URL).mock(return_value=queued_job_response())
+    httpx2_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
+    httpx2_mock.get(JOB_URL).mock(return_value=queued_job_response())
     await page_service.get_html_and_status(
         name=page.name, query_params={"A": 2}
     )
-    respx_mock.get(JOB_URL).mock(return_value=_failed_job())
+    httpx2_mock.get(JOB_URL).mock(return_value=_failed_job())
 
     payload = await _build_payload(
         page_service, page=page, query_params={"A": 2}
@@ -856,7 +856,7 @@ async def _cancel_watcher(watcher: asyncio.Task[bytes]) -> None:
 
 @pytest.mark.asyncio
 async def test_events_initial_snapshot_then_silence(
-    page_service: PageService, respx_mock: respx.Router
+    page_service: PageService, httpx2_mock: respx.Router
 ) -> None:
     """Subscribing to a page with no job in flight and no cached HTML yields
     exactly one initial all-null event, and nothing further while the page
@@ -884,7 +884,7 @@ async def test_events_initial_snapshot_then_silence(
 
 @pytest.mark.asyncio
 async def test_events_emits_once_per_state_change(
-    page_service: PageService, respx_mock: respx.Router
+    page_service: PageService, httpx2_mock: respx.Router
 ) -> None:
     """Each execution state transition produces exactly one event, while the
     identical polls between transitions produce none.
@@ -893,8 +893,8 @@ async def test_events_emits_once_per_state_change(
     page = await _create_demo_page(page_service)
     page_instance = PageInstanceModel(page=page, values={"A": 2})
 
-    respx_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
-    job_route = respx_mock.get(JOB_URL).mock(return_value=_queued_job())
+    httpx2_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
+    job_route = httpx2_mock.get(JOB_URL).mock(return_value=_queued_job())
     await page_service.get_html_and_status(
         name=page.name, query_params={"A": 2}
     )
@@ -936,7 +936,7 @@ async def test_events_emits_once_per_state_change(
 
 @pytest.mark.asyncio
 async def test_events_terminal_failure_emits_once_and_stays_open(
-    page_service: PageService, respx_mock: respx.Router
+    page_service: PageService, httpx2_mock: respx.Router
 ) -> None:
     """A terminal execution failure produces exactly one event carrying
     execution_error, with the same cleanup as the interactive path, and the
@@ -946,8 +946,8 @@ async def test_events_terminal_failure_emits_once_and_stays_open(
     page = await _create_demo_page(page_service)
     page_instance = PageInstanceModel(page=page, values={"A": 2})
 
-    respx_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
-    job_route = respx_mock.get(JOB_URL).mock(return_value=_queued_job())
+    httpx2_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
+    job_route = httpx2_mock.get(JOB_URL).mock(return_value=_queued_job())
     await page_service.get_html_and_status(
         name=page.name, query_params={"A": 2}
     )
@@ -996,7 +996,7 @@ async def test_events_terminal_failure_emits_once_and_stays_open(
 
 @pytest.mark.asyncio
 async def test_events_reexecution_failing_identically_is_reported(
-    page_service: PageService, respx_mock: respx.Router
+    page_service: PageService, httpx2_mock: respx.Router
 ) -> None:
     """A re-execution that fails with the same error within a single poll gap
     is reported, even though the stream never observes the intervening queued
@@ -1006,8 +1006,8 @@ async def test_events_reexecution_failing_identically_is_reported(
     page = await _create_demo_page(page_service)
     page_instance = PageInstanceModel(page=page, values={"A": 2})
 
-    respx_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
-    job_route = respx_mock.get(JOB_URL).mock(return_value=_queued_job())
+    httpx2_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
+    job_route = httpx2_mock.get(JOB_URL).mock(return_value=_queued_job())
     await page_service.get_html_and_status(
         name=page.name, query_params={"A": 2}
     )
@@ -1069,7 +1069,7 @@ async def test_events_reexecution_failing_identically_is_reported(
 @pytest.mark.asyncio
 async def test_events_idle_stream_backs_off(
     page_service: PageService,
-    respx_mock: respx.Router,
+    httpx2_mock: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """An idle subscription polls the page instance's state progressively less
@@ -1099,7 +1099,7 @@ async def test_events_idle_stream_backs_off(
 @pytest.mark.asyncio
 async def test_events_backoff_resets_when_a_job_appears(
     page_service: PageService,
-    respx_mock: respx.Router,
+    httpx2_mock: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A backed-off idle stream returns to the base poll interval once a
@@ -1108,7 +1108,7 @@ async def test_events_backoff_resets_when_a_job_appears(
     """
     page = await _create_demo_page(page_service)
     page_instance = PageInstanceModel(page=page, values={"A": 2})
-    respx_mock.get(JOB_URL).mock(return_value=_queued_job())
+    httpx2_mock.get(JOB_URL).mock(return_value=_queued_job())
 
     async with _events_stream(
         page_service,
@@ -1154,7 +1154,7 @@ async def test_events_backoff_resets_when_a_job_appears(
 @pytest.mark.asyncio
 async def test_events_successful_completion_renders_html_and_backs_off(
     page_service: PageService,
-    respx_mock: respx.Router,
+    httpx2_mock: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A stream that observes a successful completion renders and caches the
@@ -1170,8 +1170,8 @@ async def test_events_successful_completion_renders_html_and_backs_off(
         page_instance_id=page_instance.id,
     )
 
-    respx_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
-    job_route = respx_mock.get(JOB_URL).mock(return_value=_queued_job())
+    httpx2_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
+    job_route = httpx2_mock.get(JOB_URL).mock(return_value=_queued_job())
     await page_service.get_html_and_status(
         name=page.name, query_params=query_params
     )

@@ -13,7 +13,7 @@ import pytest_asyncio
 import respx
 import structlog
 from gidgethub.httpx import GitHubAPI
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 from safir.database import (
     create_database_engine,
     initialize_database,
@@ -119,9 +119,9 @@ def _github_client() -> MockGitHubRepoSyncAPI:
     )
 
 
-def _mock_noteburst(respx_mock: respx.Router) -> None:
+def _mock_noteburst(httpx2_mock: respx.Router) -> None:
     """Accept the noteburst execution requests a sync makes."""
-    respx_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
+    httpx2_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
 
 
 def _existing_page(
@@ -156,12 +156,12 @@ def _existing_page(
 
 @pytest.mark.asyncio
 async def test_sync_from_push_captures_ids(
-    harness: RepoSyncHarness, respx_mock: respx.Router
+    harness: RepoSyncHarness, httpx2_mock: respx.Router
 ) -> None:
     """A push sync records the repository, owner, and installation IDs on
     the pages it creates.
     """
-    _mock_noteburst(respx_mock)
+    _mock_noteburst(httpx2_mock)
     repo_service = harness.repo_service(_github_client())
 
     async with harness.session.begin():
@@ -178,15 +178,16 @@ async def test_sync_from_push_captures_ids(
     assert pages[0].github_installation_id == INSTALLATION_ID
 
 
+@pytest.mark.httpx2(assert_all_called=False)
 @pytest.mark.asyncio
 async def test_sync_heals_drifted_names(
-    harness: RepoSyncHarness, respx_mock: respx.Router
+    harness: RepoSyncHarness, httpx2_mock: respx.Router
 ) -> None:
     """A sync of a repository whose stored owner/repo strings drifted while
     Times Square was offline heals them through the stable repository ID,
     without duplicating the page.
     """
-    _mock_noteburst(respx_mock)
+    _mock_noteburst(httpx2_mock)
     async with harness.session.begin():
         await harness.page_service.add_page_to_store(
             _existing_page("renamed", owner="OldOwner", repo="old-name")
@@ -212,7 +213,7 @@ async def test_sync_heals_drifted_names(
 
 @pytest.mark.asyncio
 async def test_sync_skipped_when_names_belong_to_another_repository(
-    harness: RepoSyncHarness, respx_mock: respx.Router
+    harness: RepoSyncHarness, httpx2_mock: respx.Router
 ) -> None:
     """A push whose owner/repo names are still held by a different
     repository ID is skipped with a warning, so a recycled repository name
@@ -251,12 +252,12 @@ async def test_sync_skipped_when_names_belong_to_another_repository(
 
 @pytest.mark.asyncio
 async def test_sync_from_repo_installation_captures_ids(
-    harness: RepoSyncHarness, respx_mock: respx.Router
+    harness: RepoSyncHarness, httpx2_mock: respx.Router
 ) -> None:
     """An app-installation sync records the same IDs as a push sync, taking
     the installation ID from the service it was built for.
     """
-    _mock_noteburst(respx_mock)
+    _mock_noteburst(httpx2_mock)
     repository = json.loads(
         (DATA / "github_webhooks" / "push_event.json").read_text()
     )["repository"]

@@ -1,4 +1,9 @@
-"""Noteburst API test doubles."""
+"""Noteburst API test doubles.
+
+For now, the mocked responses are ``httpx.Response`` objects even though
+Times Square itself uses HTTPX2, since respx still expects that type as the
+return value of a mock.
+"""
 
 from __future__ import annotations
 

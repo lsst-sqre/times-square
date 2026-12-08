@@ -8,7 +8,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 from safir.arq import ArqQueue
 from structlog.stdlib import BoundLogger
 

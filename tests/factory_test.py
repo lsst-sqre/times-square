@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 import structlog
 from gidgethub.httpx import GitHubAPI
-from httpx import Timeout
+from httpx2 import Timeout
 from safir.database import create_database_engine
 from safir.github import GitHubAppClientFactory
 

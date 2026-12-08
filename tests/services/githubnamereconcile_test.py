@@ -9,7 +9,8 @@ import pytest
 import pytest_asyncio
 import respx
 import structlog
-from httpx import AsyncClient, Response
+from httpx import Response
+from httpx2 import AsyncClient
 from safir.database import (
     create_async_session,
     create_database_engine,
@@ -108,7 +109,7 @@ def _service(
 
 @pytest.mark.asyncio
 async def test_reconcile_heals_renamed_repository(
-    session: AsyncSession, http_client: AsyncClient, respx_mock: respx.Router
+    session: AsyncSession, http_client: AsyncClient, httpx2_mock: respx.Router
 ) -> None:
     """A repository renamed while Times Square was offline is healed from the
     names GitHub answers with, keyed on its stable repository ID.
@@ -118,7 +119,7 @@ async def test_reconcile_heals_renamed_repository(
     store.add(_page("second"))
     await session.commit()
     mock_github_repository_by_id(
-        respx_mock,
+        httpx2_mock,
         repository_id=REPOSITORY_ID,
         installation_id=INSTALLATION_ID,
         owner=ACCEPTED_OWNER,
@@ -141,7 +142,7 @@ async def test_reconcile_heals_renamed_repository(
 
 @pytest.mark.asyncio
 async def test_reconcile_leaves_current_names_alone(
-    session: AsyncSession, http_client: AsyncClient, respx_mock: respx.Router
+    session: AsyncSession, http_client: AsyncClient, httpx2_mock: respx.Router
 ) -> None:
     """A repository whose stored names still match GitHub is checked but not
     counted as healed.
@@ -150,7 +151,7 @@ async def test_reconcile_leaves_current_names_alone(
     store.add(_page("current"))
     await session.commit()
     mock_github_repository_by_id(
-        respx_mock,
+        httpx2_mock,
         repository_id=REPOSITORY_ID,
         installation_id=INSTALLATION_ID,
         owner=ACCEPTED_OWNER,
@@ -168,7 +169,7 @@ async def test_reconcile_leaves_current_names_alone(
 
 @pytest.mark.asyncio
 async def test_reconcile_logs_and_keeps_missing_repository(
-    session: AsyncSession, http_client: AsyncClient, respx_mock: respx.Router
+    session: AsyncSession, http_client: AsyncClient, httpx2_mock: respx.Router
 ) -> None:
     """A repository GitHub answers 404 for is logged as a warning and its
     pages are left exactly as they are — never deleted.
@@ -176,7 +177,7 @@ async def test_reconcile_logs_and_keeps_missing_repository(
     store = PageStore(session=session)
     store.add(_page("kept"))
     await session.commit()
-    respx_mock.post(
+    httpx2_mock.post(
         "https://api.github.com/app/installations/"
         f"{INSTALLATION_ID}/access_tokens"
     ).mock(
@@ -185,7 +186,7 @@ async def test_reconcile_logs_and_keeps_missing_repository(
             json={"token": "installation-token", "expires_at": "2100-01-01"},
         )
     )
-    respx_mock.get(
+    httpx2_mock.get(
         f"https://api.github.com/repositories/{REPOSITORY_ID}"
     ).mock(return_value=Response(404, json={"message": "Not Found"}))
 
@@ -208,7 +209,7 @@ async def test_reconcile_logs_and_keeps_missing_repository(
 
 @pytest.mark.asyncio
 async def test_reconcile_skips_unaccepted_owner(
-    session: AsyncSession, http_client: AsyncClient, respx_mock: respx.Router
+    session: AsyncSession, http_client: AsyncClient, httpx2_mock: respx.Router
 ) -> None:
     """A repository that has drifted out of ``TS_GITHUB_ORGS`` is reported
     rather than healed into an organization Times Square does not sync.
@@ -217,7 +218,7 @@ async def test_reconcile_skips_unaccepted_owner(
     store.add(_page("orphaned"))
     await session.commit()
     mock_github_repository_by_id(
-        respx_mock,
+        httpx2_mock,
         repository_id=REPOSITORY_ID,
         installation_id=INSTALLATION_ID,
         owner="some-other-org",
@@ -242,7 +243,7 @@ async def test_reconcile_skips_unaccepted_owner(
 
 @pytest.mark.asyncio
 async def test_reconcile_continues_past_failures(
-    session: AsyncSession, http_client: AsyncClient, respx_mock: respx.Router
+    session: AsyncSession, http_client: AsyncClient, httpx2_mock: respx.Router
 ) -> None:
     """One unreachable repository does not stop the run from healing the
     repositories that follow it.
@@ -251,7 +252,7 @@ async def test_reconcile_continues_past_failures(
     store.add(_page("unreachable", repo="a-broken-repo", repository_id=99))
     store.add(_page("healed"))
     await session.commit()
-    respx_mock.post(
+    httpx2_mock.post(
         "https://api.github.com/app/installations/"
         f"{INSTALLATION_ID}/access_tokens"
     ).mock(
@@ -260,11 +261,11 @@ async def test_reconcile_continues_past_failures(
             json={"token": "installation-token", "expires_at": "2100-01-01"},
         )
     )
-    respx_mock.get("https://api.github.com/repositories/99").mock(
+    httpx2_mock.get("https://api.github.com/repositories/99").mock(
         return_value=Response(410, json={"message": "Gone"})
     )
     mock_github_repository_by_id(
-        respx_mock,
+        httpx2_mock,
         repository_id=REPOSITORY_ID,
         installation_id=INSTALLATION_ID,
         owner=ACCEPTED_OWNER,
@@ -287,7 +288,7 @@ async def test_reconcile_continues_past_failures(
 async def test_reconcile_reads_all_of_github_before_writing(
     session: AsyncSession,
     http_client: AsyncClient,
-    respx_mock: respx.Router,
+    httpx2_mock: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Every GitHub round trip completes before the first row is written.
@@ -303,7 +304,7 @@ async def test_reconcile_reads_all_of_github_before_writing(
     store.add(_page("second", repo="other-demo", repository_id=99))
     await session.commit()
     mock_github_repository_by_id(
-        respx_mock,
+        httpx2_mock,
         repository_id=REPOSITORY_ID,
         installation_id=INSTALLATION_ID,
         owner=ACCEPTED_OWNER,
@@ -311,7 +312,7 @@ async def test_reconcile_reads_all_of_github_before_writing(
         owner_id=OWNER_ID,
     )
     mock_github_repository_by_id(
-        respx_mock,
+        httpx2_mock,
         repository_id=99,
         installation_id=INSTALLATION_ID,
         owner=ACCEPTED_OWNER,
@@ -329,7 +330,7 @@ async def test_reconcile_reads_all_of_github_before_writing(
         new_owner_id: int,
         new_name: str,
     ) -> list[str]:
-        github_calls_at_write.append(respx_mock.calls.call_count)
+        github_calls_at_write.append(httpx2_mock.calls.call_count)
         return await transfer_repository(
             repository_id=repository_id,
             new_owner=new_owner,
@@ -343,5 +344,5 @@ async def test_reconcile_reads_all_of_github_before_writing(
     await session.commit()
 
     assert report.repositories_healed == 2
-    total_github_calls = respx_mock.calls.call_count
+    total_github_calls = httpx2_mock.calls.call_count
     assert github_calls_at_write == [total_github_calls, total_github_calls]

@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import PurePosixPath
 
 from gidgethub.httpx import GitHubAPI
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 from safir.github import GitHubAppClientFactory
 from safir.github.models import (
     GitHubBlobModel,
@@ -42,7 +42,7 @@ class GitHubRepoService:
     Parameters
     ----------
     http_client : `AsyncClient`
-        An httpx client.
+        An HTTPX2 client.
     github_client : `GitHubAPI`
         A GidgetHub API client that is authenticated as a GitHub app
         installation.
@@ -92,7 +92,7 @@ class GitHubRepoService:
         repo : `str`
             The GitHub repo's name.
         http_client : `AsyncClient`
-            An httpx client.
+            An HTTPX2 client.
         github_client : `GitHubAPI`
             A GidgetHub API client that is authenticated as a GitHub app
             installation.
