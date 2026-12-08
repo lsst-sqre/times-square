@@ -7,12 +7,14 @@ import hmac
 import json
 from pathlib import Path
 
+import httpx2
 import pytest
 import respx
 import structlog
 from gidgethub.routing import Router
 from gidgethub.sansio import Event
-from httpx import AsyncClient, Response
+from httpx import Response
+from httpx2 import AsyncClient
 from pytest_mock import MockerFixture
 from safir.arq import ArqQueue, MockArqQueue
 from safir.github import GitHubAppClientFactory
@@ -391,7 +393,7 @@ def _enable_github_app(monkeypatch: pytest.MonkeyPatch) -> RecordingArqQueue:
 
 async def _post_signed_webhook(
     client: AsyncClient, *, event: str, payload: dict
-) -> Response:
+) -> httpx2.Response:
     """Deliver a webhook to the app the way GitHub does, signed with
     `WEBHOOK_SECRET`.
     """
@@ -412,12 +414,12 @@ async def _post_signed_webhook(
 
 
 def _mock_installation_owner(
-    respx_mock: respx.Router, *, installation_id: int, owner: str
+    httpx2_mock: respx.Router, *, installation_id: int, owner: str
 ) -> None:
     """Route the installation lookup that ``filter_installation_owner``
     gates events on, resolving it to ``owner``.
     """
-    respx_mock.get(
+    httpx2_mock.get(
         f"https://api.github.com/app/installations/{installation_id}"
     ).mock(return_value=Response(200, json={"account": {"login": owner}}))
 
@@ -425,7 +427,7 @@ def _mock_installation_owner(
 @pytest.mark.asyncio
 async def test_post_check_suite_requested_with_null_head_branch(
     client: AsyncClient,
-    respx_mock: respx.Router,
+    httpx2_mock: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A ``check_suite`` (requested) webhook whose check suite has no head
@@ -443,7 +445,7 @@ async def test_post_check_suite_requested_with_null_head_branch(
         head_branch=None, status="queued", conclusion=None
     )
     _mock_installation_owner(
-        respx_mock,
+        httpx2_mock,
         installation_id=payload["installation"]["id"],
         owner="lsst-sqre",
     )

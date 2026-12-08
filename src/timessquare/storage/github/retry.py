@@ -18,7 +18,7 @@ import asyncio
 import random
 from collections.abc import Awaitable, Callable
 
-import httpx
+import httpx2
 from gidgethub import GitHubBroken
 
 __all__ = [
@@ -32,16 +32,16 @@ __all__ = [
 SleepCallable = Callable[[float], Awaitable[None]]
 """Signature of an awaitable sleep, e.g. `asyncio.sleep`."""
 
-TRANSIENT_HTTPX_ERRORS: tuple[type[httpx.HTTPError], ...] = (
-    httpx.ReadTimeout,
-    httpx.ConnectTimeout,
-    httpx.ConnectError,
-    httpx.ReadError,
-    httpx.WriteError,
-    httpx.PoolTimeout,
-    httpx.RemoteProtocolError,
+TRANSIENT_HTTPX_ERRORS: tuple[type[httpx2.HTTPError], ...] = (
+    httpx2.ReadTimeout,
+    httpx2.ConnectTimeout,
+    httpx2.ConnectError,
+    httpx2.ReadError,
+    httpx2.WriteError,
+    httpx2.PoolTimeout,
+    httpx2.RemoteProtocolError,
 )
-"""httpx transport/timeout errors that indicate a transient failure."""
+"""HTTPX2 transport/timeout errors that indicate a transient failure."""
 
 TRANSIENT_GITHUB_ERRORS: tuple[type[BaseException], ...] = (
     *TRANSIENT_HTTPX_ERRORS,
@@ -50,7 +50,7 @@ TRANSIENT_GITHUB_ERRORS: tuple[type[BaseException], ...] = (
 """Exception types that are treated as transient GitHub failures.
 
 This is the full set classified as retryable by
-`retry_transient_github_errors`: httpx transport/timeout errors plus GitHub
+`retry_transient_github_errors`: HTTPX2 transport/timeout errors plus GitHub
 5xx responses (`gidgethub.GitHubBroken`). It is exported so callers can catch
 an *exhausted* transient failure (one that survived the retry budget) in an
 ``except`` clause and handle it gracefully.

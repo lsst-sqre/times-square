@@ -5,7 +5,7 @@ from pathlib import Path
 
 import nbformat
 import pytest
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 from redis.asyncio import Redis
 from safir.arq import MockArqQueue
 from safir.database import create_async_session, create_database_engine

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from http import HTTPStatus
 
-import httpx
+import httpx2
 import pytest
 from gidgethub import BadRequest, GitHubBroken
 
@@ -48,7 +48,7 @@ async def test_retry_then_recover() -> None:
     succeeds returns the success value.
     """
     sleep = FakeSleep()
-    call = make_flaky_call(httpx.ReadTimeout("slow"), fail_times=2)
+    call = make_flaky_call(httpx2.ReadTimeout("slow"), fail_times=2)
 
     result = await retry_transient_github_errors(call, sleep=sleep)
 
@@ -63,9 +63,9 @@ async def test_exhaustion_reraises_last_error() -> None:
     number of attempts.
     """
     sleep = FakeSleep()
-    call = make_flaky_call(httpx.ConnectError("down"), fail_times=1000)
+    call = make_flaky_call(httpx2.ConnectError("down"), fail_times=1000)
 
-    with pytest.raises(httpx.ConnectError):
+    with pytest.raises(httpx2.ConnectError):
         await retry_transient_github_errors(call, sleep=sleep)
 
     # Bounded: slept between attempts but not after the final one.

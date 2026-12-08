@@ -7,10 +7,10 @@ from collections import deque
 from enum import Enum, StrEnum, auto
 from http import HTTPStatus
 
-import httpx
+import httpx2
 from gidgethub import BadRequest, RedirectionException
 from gidgethub.httpx import GitHubAPI
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 from pydantic import ValidationError
 from safir.github.models import (
     GitHubBranchModel,
@@ -779,7 +779,7 @@ class GitHubCheckRunService:
                         str(page_execution.noteburst_job.job_url)
                     )
                     job_result = r.data if r.status_code < 400 else None
-                except httpx.HTTPError, ValidationError:
+                except httpx2.HTTPError, ValidationError:
                     job_result = None
             else:
                 job_result = None

@@ -123,7 +123,7 @@ async def page_service() -> AsyncGenerator[BackgroundPageService]:
 
 @pytest.mark.asyncio
 async def test_page_service_migrate_html_cache_keys(
-    page_service: BackgroundPageService, respx_mock: respx.Router
+    page_service: BackgroundPageService, httpx2_mock: respx.Router
 ) -> None:
     """Test the migration of HTML cache keys from the 0.17 format to the
     0.18 format.

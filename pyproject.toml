@@ -24,7 +24,7 @@ dependencies = [
     "gunicorn",
     "starlette",
     "uvicorn[standard]",
-    "safir[db,arq,redis]>=15.2.0",
+    "safir[db,arq,redis]>=16.0.0",
     "alembic[tz]",
     "pydantic[email]",
     "pydantic_settings",
@@ -34,6 +34,7 @@ dependencies = [
     "jsonschema",
     "jinja2",
     "gidgethub",
+    "httpx2",
     "markdown-it-py[linkify,plugins]",
     "mdformat",
     "mdformat-gfm",
@@ -60,10 +61,11 @@ build-backend = "setuptools.build_meta"
 dev = [
     "asgi-lifespan",
     "coverage[toml]",
-    "httpx",
+    "httpx",  # respx mocks must still return httpx.Response
     "pytest",
     "pytest-asyncio",
     "pytest-cov",
+    "pytest-httpx2",
     "pytest-mock",
     "uvicorn",
     "respx",
@@ -117,6 +119,9 @@ exclude_lines = [
 [tool.pytest.ini_options]
 asyncio_default_fixture_loop_scope = "function"
 asyncio_mode = "strict"
+markers = [
+    "httpx2: implemented by pytest-httpx2 but not registered correctly"
+]
 python_files = [
     "tests/*.py",
     "tests/*/*.py"

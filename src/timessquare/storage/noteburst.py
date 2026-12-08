@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import Annotated
 
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 from pydantic import AnyHttpUrl, BaseModel, Field
 
 from ..config import config

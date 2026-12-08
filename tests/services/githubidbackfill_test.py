@@ -9,7 +9,8 @@ import pytest
 import pytest_asyncio
 import respx
 import structlog
-from httpx import AsyncClient, Response
+from httpx import Response
+from httpx2 import AsyncClient
 from safir.database import (
     create_async_session,
     create_database_engine,
@@ -87,7 +88,7 @@ def _service(
 
 @pytest.mark.asyncio
 async def test_backfill_fills_ids(
-    session: AsyncSession, http_client: AsyncClient, respx_mock: respx.Router
+    session: AsyncSession, http_client: AsyncClient, httpx2_mock: respx.Router
 ) -> None:
     """The backfill resolves each repository through the GitHub App and
     records its repository, owner, and installation IDs on the repository's
@@ -97,7 +98,7 @@ async def test_backfill_fills_ids(
     store.add(_page("demo", owner="lsst-sqre", repo="times-square-demo"))
     await session.commit()
     mock_github_app_repository(
-        respx_mock,
+        httpx2_mock,
         owner="lsst-sqre",
         repo="times-square-demo",
         installation_id=1234,
@@ -120,7 +121,7 @@ async def test_backfill_fills_ids(
 
 @pytest.mark.asyncio
 async def test_backfill_dry_run_writes_nothing(
-    session: AsyncSession, http_client: AsyncClient, respx_mock: respx.Router
+    session: AsyncSession, http_client: AsyncClient, httpx2_mock: respx.Router
 ) -> None:
     """A dry run reports the pages it would fill without touching them."""
     store = PageStore(session=session)
@@ -128,7 +129,7 @@ async def test_backfill_dry_run_writes_nothing(
     store.add(_page("other", owner="lsst-sqre", repo="times-square-demo"))
     await session.commit()
     mock_github_app_repository(
-        respx_mock,
+        httpx2_mock,
         owner="lsst-sqre",
         repo="times-square-demo",
         installation_id=1234,
@@ -151,7 +152,7 @@ async def test_backfill_dry_run_writes_nothing(
 
 @pytest.mark.asyncio
 async def test_backfill_skips_unresolvable_repository(
-    session: AsyncSession, http_client: AsyncClient, respx_mock: respx.Router
+    session: AsyncSession, http_client: AsyncClient, httpx2_mock: respx.Router
 ) -> None:
     """A repository the GitHub App cannot see is logged and skipped, and the
     run carries on to the repositories it can resolve.
@@ -160,11 +161,11 @@ async def test_backfill_skips_unresolvable_repository(
     store.add(_page("gone", owner="lsst-sqre", repo="deleted-repo"))
     store.add(_page("demo", owner="lsst-sqre", repo="times-square-demo"))
     await session.commit()
-    respx_mock.get(
+    httpx2_mock.get(
         "https://api.github.com/repos/lsst-sqre/deleted-repo/installation"
     ).mock(return_value=Response(404, json={"message": "Not Found"}))
     mock_github_app_repository(
-        respx_mock,
+        httpx2_mock,
         owner="lsst-sqre",
         repo="times-square-demo",
         installation_id=1234,
@@ -195,7 +196,7 @@ async def test_backfill_skips_unresolvable_repository(
 async def test_backfill_reads_all_of_github_before_writing(
     session: AsyncSession,
     http_client: AsyncClient,
-    respx_mock: respx.Router,
+    httpx2_mock: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Every GitHub round trip completes before the first row is written.
@@ -210,7 +211,7 @@ async def test_backfill_reads_all_of_github_before_writing(
     store.add(_page("other", owner="lsst-sqre", repo="times-square-other"))
     await session.commit()
     mock_github_app_repository(
-        respx_mock,
+        httpx2_mock,
         owner="lsst-sqre",
         repo="times-square-demo",
         installation_id=1234,
@@ -218,7 +219,7 @@ async def test_backfill_reads_all_of_github_before_writing(
         owner_id=7,
     )
     mock_github_app_repository(
-        respx_mock,
+        httpx2_mock,
         owner="lsst-sqre",
         repo="times-square-other",
         installation_id=1234,
@@ -237,7 +238,7 @@ async def test_backfill_reads_all_of_github_before_writing(
         owner_id: int,
         installation_id: int,
     ) -> list[str]:
-        github_calls_at_write.append(respx_mock.calls.call_count)
+        github_calls_at_write.append(httpx2_mock.calls.call_count)
         return await backfill_github_ids(
             owner=owner,
             name=name,
@@ -252,5 +253,5 @@ async def test_backfill_reads_all_of_github_before_writing(
     await session.commit()
 
     assert report.repositories_resolved == 2
-    total_github_calls = respx_mock.calls.call_count
+    total_github_calls = httpx2_mock.calls.call_count
     assert github_calls_at_write == [total_github_calls, total_github_calls]

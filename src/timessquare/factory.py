@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Self
 
 from gidgethub.httpx import GitHubAPI
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 from redis.asyncio import BlockingConnectionPool, Redis
 from redis.asyncio.retry import Retry
 from redis.backoff import ExponentialBackoff

@@ -135,15 +135,15 @@ async def _create_demo_page(process_context: ProcessContext) -> str:
 
 @pytest.mark.asyncio
 async def test_scheduled_page_run_execution_failure_logs_and_skips(
-    worker_ctx: dict[str, Any], respx_mock: respx.Router
+    worker_ctx: dict[str, Any], httpx2_mock: respx.Router
 ) -> None:
     """scheduled_page_run completes normally on an execution failure without
     posting a worker-exception Slack message.
     """
     page_name = await _create_demo_page(worker_ctx["process_context"])
 
-    respx_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
-    respx_mock.get(JOB_URL).mock(return_value=_failed_response())
+    httpx2_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
+    httpx2_mock.get(JOB_URL).mock(return_value=_failed_response())
 
     result = await scheduled_page_run(
         worker_ctx,
@@ -157,13 +157,13 @@ async def test_scheduled_page_run_execution_failure_logs_and_skips(
 
 @pytest.mark.asyncio
 async def test_scheduled_page_run_contract_violation_posts_slack(
-    worker_ctx: dict[str, Any], respx_mock: respx.Router
+    worker_ctx: dict[str, Any], httpx2_mock: respx.Router
 ) -> None:
     """A genuine contract violation still raises and posts a Slack message."""
     page_name = await _create_demo_page(worker_ctx["process_context"])
 
-    respx_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
-    respx_mock.get(JOB_URL).mock(return_value=_contract_violation_response())
+    httpx2_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
+    httpx2_mock.get(JOB_URL).mock(return_value=_contract_violation_response())
 
     with pytest.raises(RuntimeError):
         await scheduled_page_run(
@@ -177,14 +177,14 @@ async def test_scheduled_page_run_contract_violation_posts_slack(
 
 @pytest.mark.asyncio
 async def test_replace_nbhtml_execution_failure_logs_and_skips(
-    worker_ctx: dict[str, Any], respx_mock: respx.Router
+    worker_ctx: dict[str, Any], httpx2_mock: respx.Router
 ) -> None:
     """replace_nbhtml completes normally on an execution failure without
     posting a worker-exception Slack message.
     """
     page_name = await _create_demo_page(worker_ctx["process_context"])
 
-    respx_mock.get(JOB_URL).mock(return_value=_failed_response())
+    httpx2_mock.get(JOB_URL).mock(return_value=_failed_response())
 
     noteburst_job = NoteburstJobModel(
         date_submitted=datetime(2022, 3, 15, 4, 12, tzinfo=UTC),
@@ -203,12 +203,12 @@ async def test_replace_nbhtml_execution_failure_logs_and_skips(
 
 @pytest.mark.asyncio
 async def test_replace_nbhtml_contract_violation_posts_slack(
-    worker_ctx: dict[str, Any], respx_mock: respx.Router
+    worker_ctx: dict[str, Any], httpx2_mock: respx.Router
 ) -> None:
     """A genuine contract violation still raises and posts a Slack message."""
     page_name = await _create_demo_page(worker_ctx["process_context"])
 
-    respx_mock.get(JOB_URL).mock(return_value=_contract_violation_response())
+    httpx2_mock.get(JOB_URL).mock(return_value=_contract_violation_response())
 
     noteburst_job = NoteburstJobModel(
         date_submitted=datetime(2022, 3, 15, 4, 12, tzinfo=UTC),

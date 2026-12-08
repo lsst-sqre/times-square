@@ -18,7 +18,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
 
-import httpx
+import httpx2
 import pytest
 from gidgethub.httpx import GitHubAPI
 from safir.github.models import (
@@ -85,7 +85,7 @@ async def test_validate_repo_concludes_on_transient_error() -> None:
     payload = _load_check_suite()
     mock = MockGitHubCheckRunAPI(
         check_run=_load_check_run(),
-        contents_error=httpx.ReadTimeout("slow"),
+        contents_error=httpx2.ReadTimeout("slow"),
     )
     client = cast("GitHubAPI", mock)
 
@@ -124,7 +124,7 @@ async def test_validate_repo_concludes_on_transient_tree_error() -> None:
     payload = _load_check_suite()
     mock = MockGitHubCheckRunAPI(
         check_run=_load_check_run(),
-        tree_error=httpx.ReadTimeout("slow"),
+        tree_error=httpx2.ReadTimeout("slow"),
     )
     client = cast("GitHubAPI", mock)
 
@@ -162,7 +162,7 @@ async def test_validate_repo_retries_transient_sidecar_error() -> None:
     payload = _load_check_suite()
     mock = MockGitHubCheckRunAPI(
         check_run=_load_check_run(),
-        blob_error=httpx.ReadTimeout("slow"),
+        blob_error=httpx2.ReadTimeout("slow"),
     )
     client = cast("GitHubAPI", mock)
 

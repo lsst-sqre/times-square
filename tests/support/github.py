@@ -169,7 +169,7 @@ class MockGitHubCheckRunAPI(MockGitHubAPI):
     error on the ``times-square.yaml`` Contents GET (``contents_error``), on
     the recursive git tree GET (``tree_error``), or on the git blob GETs that
     back notebook and sidecar loading (``blob_error``). Passing an
-    ``httpx.ReadTimeout`` (or another transient error) simulates GitHub
+    ``httpx2.ReadTimeout`` (or another transient error) simulates GitHub
     slowness that outlasts the retry budget; passing a non-transient error
     simulates an unexpected failure that should propagate.
 
@@ -542,7 +542,7 @@ def github_repository_payload(
 
 
 def mock_github_app_repository(
-    respx_mock: respx.Router,
+    httpx2_mock: respx.Router,
     *,
     owner: str,
     repo: str,
@@ -553,11 +553,15 @@ def mock_github_app_repository(
     """Route the three GitHub App calls that resolve one repository's numeric
     identity: its installation, that installation's access token, and the
     repository resource itself.
+
+    For now, the mocked responses are ``httpx.Response`` objects even though
+    Times Square itself uses HTTPX2, since respx still expects that type as
+    the return value of a mock.
     """
-    respx_mock.get(
+    httpx2_mock.get(
         f"https://api.github.com/repos/{owner}/{repo}/installation"
     ).mock(return_value=Response(200, json={"id": installation_id}))
-    respx_mock.post(
+    httpx2_mock.post(
         "https://api.github.com/app/installations/"
         f"{installation_id}/access_tokens"
     ).mock(
@@ -566,7 +570,7 @@ def mock_github_app_repository(
             json={"token": "installation-token", "expires_at": "2100-01-01"},
         )
     )
-    respx_mock.get(f"https://api.github.com/repos/{owner}/{repo}").mock(
+    httpx2_mock.get(f"https://api.github.com/repos/{owner}/{repo}").mock(
         return_value=Response(
             200,
             json=github_repository_payload(
@@ -580,7 +584,7 @@ def mock_github_app_repository(
 
 
 def mock_github_repository_by_id(
-    respx_mock: respx.Router,
+    httpx2_mock: respx.Router,
     *,
     repository_id: int,
     installation_id: int,
@@ -592,7 +596,7 @@ def mock_github_repository_by_id(
     numeric ID: the installation's access token, and the repository resource
     itself, which answers under whatever names the repository carries now.
     """
-    respx_mock.post(
+    httpx2_mock.post(
         "https://api.github.com/app/installations/"
         f"{installation_id}/access_tokens"
     ).mock(
@@ -601,7 +605,7 @@ def mock_github_repository_by_id(
             json={"token": "installation-token", "expires_at": "2100-01-01"},
         )
     )
-    respx_mock.get(
+    httpx2_mock.get(
         f"https://api.github.com/repositories/{repository_id}"
     ).mock(
         return_value=Response(

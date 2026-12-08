@@ -13,11 +13,11 @@ import sys
 from collections.abc import Callable, Iterator
 from typing import Any
 
-import httpx
+import httpx2
 import pytest
 import respx
 import sentry_sdk
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 from safir.sentry import before_send_handler
 from safir.testing.sentry import Captured, capture_events_fixture
 from safir.testing.sentry import TestTransport as SentryTestTransport
@@ -169,13 +169,13 @@ def sentry_events(monkeypatch: pytest.MonkeyPatch) -> Captured:
 @pytest.mark.asyncio
 async def test_noteburst_error_event_size_is_bounded(
     client: AsyncClient,
-    respx_mock: respx.Router,
+    httpx2_mock: respx.Router,
     sentry_events: Captured,
 ) -> None:
     """An uncaught Noteburst error for a large notebook is small enough for
     Sentry to accept.
     """
-    post_route = respx_mock.post(NOTEBURST_URL)
+    post_route = httpx2_mock.post(NOTEBURST_URL)
     post_route.mock(return_value=queued_job_response())
     r = await client.post(
         f"{config.path_prefix}/v1/pages",
@@ -187,13 +187,13 @@ async def test_noteburst_error_event_size_is_bounded(
     # Noteburst is now unreachable, as during a TLS outage. Polling a page
     # instance with no job in flight triggers a fresh execution request, and
     # the connection error propagates uncaught out of the handler.
-    post_route.mock(side_effect=httpx.ConnectError("Connection refused"))
+    post_route.mock(side_effect=httpx2.ConnectError("Connection refused"))
     # A must differ from demo.ipynb's default of 4: with the default
     # parameters, get_html_and_status finds the job already stored for the
     # page at creation and polls it with get_job rather than POSTing a new
     # execution request, which fails on the unmocked GET with a confusing
     # respx AllMockedAssertionError instead of the ConnectError under test.
-    with pytest.raises(httpx.ConnectError):
+    with pytest.raises(httpx2.ConnectError):
         await client.get(html_status_url, params={"A": 2})
 
     assert len(sentry_events.errors) == 1

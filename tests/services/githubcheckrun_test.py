@@ -11,14 +11,15 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import Any, cast
 
-import httpx
+import httpx2
 import pytest
 import pytest_asyncio
 import respx
 import structlog
 from gidgethub import HTTPException
 from gidgethub.httpx import GitHubAPI
-from httpx import AsyncClient, Response
+from httpx import Response
+from httpx2 import AsyncClient
 from safir.database import (
     create_database_engine,
     initialize_database,
@@ -161,13 +162,13 @@ def _make_page_execution() -> PageExecutionInfo:
 @pytest.mark.asyncio
 async def test_report_timeout_in_progress(
     check_run_service: GitHubCheckRunService,
-    respx_mock: respx.Router,
+    httpx2_mock: respx.Router,
 ) -> None:
     """An in-progress job at timeout reports its runtime and state, and no
     "coroutine was never awaited" warning is raised.
     """
     enqueue_time = datetime.now(tz=UTC) - timedelta(seconds=30)
-    respx_mock.get(JOB_URL).mock(
+    httpx2_mock.get(JOB_URL).mock(
         return_value=Response(
             200,
             json={
@@ -211,10 +212,10 @@ async def test_report_timeout_in_progress(
 @pytest.mark.asyncio
 async def test_report_timeout_queued(
     check_run_service: GitHubCheckRunService,
-    respx_mock: respx.Router,
+    httpx2_mock: respx.Router,
 ) -> None:
     """A queued job at timeout reports the queued state."""
-    respx_mock.get(JOB_URL).mock(
+    httpx2_mock.get(JOB_URL).mock(
         return_value=Response(
             200,
             json={
@@ -240,12 +241,12 @@ async def test_report_timeout_queued(
 @pytest.mark.asyncio
 async def test_report_timeout_noteburst_error(
     check_run_service: GitHubCheckRunService,
-    respx_mock: respx.Router,
+    httpx2_mock: respx.Router,
 ) -> None:
     """A failed Noteburst status lookup still reports the timeout with no
     runtime, and no exception escapes.
     """
-    respx_mock.get(JOB_URL).mock(return_value=Response(500, text="boom"))
+    httpx2_mock.get(JOB_URL).mock(return_value=Response(500, text="boom"))
 
     check = _make_check()
     page_execution = _make_page_execution()
@@ -264,13 +265,13 @@ async def test_report_timeout_noteburst_error(
 @pytest.mark.asyncio
 async def test_report_timeout_noteburst_unreachable(
     check_run_service: GitHubCheckRunService,
-    respx_mock: respx.Router,
+    httpx2_mock: respx.Router,
 ) -> None:
     """A transport error during the Noteburst status lookup still reports
     the timeout with no runtime, and no exception escapes.
     """
-    respx_mock.get(JOB_URL).mock(
-        side_effect=httpx.ConnectError("connection refused")
+    httpx2_mock.get(JOB_URL).mock(
+        side_effect=httpx2.ConnectError("connection refused")
     )
 
     check = _make_check()
@@ -316,7 +317,7 @@ async def test_notebook_check_concludes_on_transient_error(
     check_run = GitHubCheckRunModel.model_validate(check_run_data)
     mock = MockGitHubCheckRunAPI(
         check_run=check_run_data,
-        contents_error=httpx.ReadTimeout("slow"),
+        contents_error=httpx2.ReadTimeout("slow"),
     )
 
     service = GitHubCheckRunService(
@@ -387,7 +388,7 @@ async def test_notebook_check_concludes_on_transient_blob_error(
     check_run = GitHubCheckRunModel.model_validate(check_run_data)
     mock = MockGitHubCheckRunAPI(
         check_run=check_run_data,
-        blob_error=httpx.ReadTimeout("slow"),
+        blob_error=httpx2.ReadTimeout("slow"),
     )
     service = _make_notebook_load_service(http_client=http_client, mock=mock)
 

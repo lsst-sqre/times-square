@@ -8,7 +8,8 @@ from datetime import UTC, datetime, timezone
 import nbformat
 import pytest
 import respx
-from httpx import AsyncClient, Response
+from httpx import Response
+from httpx2 import AsyncClient
 
 from timessquare.config import config
 
@@ -22,12 +23,12 @@ from ...support.noteburst import (
 
 
 @pytest.mark.asyncio
-async def test_pages(client: AsyncClient, respx_mock: respx.Router) -> None:
+async def test_pages(client: AsyncClient, httpx2_mock: respx.Router) -> None:
     """Test creating and managing pages."""
     demo_path = DATA / "demo.ipynb"
     page_req_data = {"title": "Demo", "ipynb": demo_path.read_text()}
 
-    respx_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
+    httpx2_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
 
     r = await client.post(f"{config.path_prefix}/v1/pages", json=page_req_data)
     assert r.status_code == 201
@@ -179,12 +180,12 @@ async def test_pages(client: AsyncClient, respx_mock: respx.Router) -> None:
     assert "kernelspec" not in notebook.metadata
 
     # Try to get HTML rendering; should be unavailable right now.
-    respx_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
+    httpx2_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
     r = await client.get(html_url, params={"A": 2})
     assert r.status_code == 404
 
     # Check the htmlstatus
-    respx_mock.get(JOB_URL).mock(
+    httpx2_mock.get(JOB_URL).mock(
         return_value=Response(
             200,
             json={
@@ -202,7 +203,7 @@ async def test_pages(client: AsyncClient, respx_mock: respx.Router) -> None:
     assert data["available"] is False
 
     # Try to get noteburst job while still queued
-    respx_mock.get(JOB_URL).mock(
+    httpx2_mock.get(JOB_URL).mock(
         return_value=Response(
             200,
             json={
@@ -218,7 +219,7 @@ async def test_pages(client: AsyncClient, respx_mock: respx.Router) -> None:
     assert r.status_code == 404
 
     # Get completed noteburst job
-    respx_mock.get(JOB_URL).mock(
+    httpx2_mock.get(JOB_URL).mock(
         return_value=Response(
             200,
             json={
@@ -247,7 +248,7 @@ async def test_pages(client: AsyncClient, respx_mock: respx.Router) -> None:
 @pytest.mark.asyncio
 async def test_dynamic_default_handling(
     client: AsyncClient,
-    respx_mock: respx.Router,
+    httpx2_mock: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Test that dynamic defaults are resolved when accessing pages."""
@@ -259,7 +260,7 @@ async def test_dynamic_default_handling(
             return datetime(2025, 5, 2, 12, 0, 0, tzinfo=tz)
 
     # Mock the noteburst response
-    respx_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
+    httpx2_mock.post(NOTEBURST_URL).mock(return_value=queued_job_response())
 
     # Create a notebook with a dynamic default parameter
     notebook_content = {

@@ -139,12 +139,12 @@ async def _stored_page(
 
 @pytest.mark.asyncio
 async def test_owner_renamed_flips_owner_by_id(
-    worker_ctx: dict[str, Any], respx_mock: respx.Router
+    worker_ctx: dict[str, Any], httpx2_mock: respx.Router
 ) -> None:
     """A rename keyed on the stable owner ID flips the owner login on the
     account's pages, whatever login they are stored under.
 
-    ``respx_mock`` with no routes registered means any outbound HTTP call —
+    ``httpx2_mock`` with no routes registered means any outbound HTTP call —
     a Noteburst execution or a GitHub content fetch — fails the test.
     """
     process_context = worker_ctx["process_context"]
@@ -166,13 +166,13 @@ async def test_owner_renamed_flips_owner_by_id(
     other = await _stored_page(process_context, "elsewhere")
     assert other.github_owner == "other-org"
 
-    assert respx_mock.calls.call_count == 0
+    assert httpx2_mock.calls.call_count == 0
     worker_ctx["slack"].post.assert_not_called()
 
 
 @pytest.mark.asyncio
 async def test_owner_renamed_null_id_fallback(
-    worker_ctx: dict[str, Any], respx_mock: respx.Router
+    worker_ctx: dict[str, Any], httpx2_mock: respx.Router
 ) -> None:
     """Pages that predate owner-ID capture are flipped through the old login,
     and the fallback is ID-gated so another owner's pages are left alone.
@@ -194,12 +194,12 @@ async def test_owner_renamed_null_id_fallback(
     impostor = await _stored_page(process_context, "impostor")
     assert impostor.github_owner == OLD_LOGIN
 
-    assert respx_mock.calls.call_count == 0
+    assert httpx2_mock.calls.call_count == 0
 
 
 @pytest.mark.asyncio
 async def test_owner_renamed_warns_to_update_config(
-    worker_ctx: dict[str, Any], respx_mock: respx.Router
+    worker_ctx: dict[str, Any], httpx2_mock: respx.Router
 ) -> None:
     """The task warns the operator that ``TS_GITHUB_ORGS`` still names the
     account's old login, so its future events would be dropped.
@@ -219,7 +219,7 @@ async def test_owner_renamed_warns_to_update_config(
 
 @pytest.mark.asyncio
 async def test_owner_renamed_logs_affected_count(
-    worker_ctx: dict[str, Any], respx_mock: respx.Router
+    worker_ctx: dict[str, Any], httpx2_mock: respx.Router
 ) -> None:
     """The task logs how many pages the rename affected."""
     await _add_pages(
@@ -240,7 +240,7 @@ async def test_owner_renamed_logs_affected_count(
 
 @pytest.mark.asyncio
 async def test_owner_renamed_without_login_change_is_a_noop(
-    worker_ctx: dict[str, Any], respx_mock: respx.Router
+    worker_ctx: dict[str, Any], httpx2_mock: respx.Router
 ) -> None:
     """A payload carrying no login change leaves every page alone. The webhook
     handler drops these, so this guards the task against a payload shape that

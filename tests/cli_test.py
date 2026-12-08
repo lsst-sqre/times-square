@@ -155,7 +155,7 @@ async def test_rename_github_owner() -> None:
 
 
 def test_backfill_github_ids(
-    monkeypatch: pytest.MonkeyPatch, respx_mock: respx.Router
+    monkeypatch: pytest.MonkeyPatch, httpx2_mock: respx.Router
 ) -> None:
     """The command fills in the numeric GitHub IDs of pages that have none,
     resolving each repository through the GitHub App.
@@ -170,7 +170,7 @@ def test_backfill_github_ids(
     monkeypatch.setattr(config, "github_app_id", APP_ID)
     monkeypatch.setattr(config, "github_app_private_key", SAMPLE_PRIVATE_KEY)
     mock_github_app_repository(
-        respx_mock,
+        httpx2_mock,
         owner="lsst-sqre",
         repo="demo",
         installation_id=INSTALLATION_ID,
@@ -190,7 +190,7 @@ def test_backfill_github_ids(
 
 
 def test_backfill_github_ids_dry_run(
-    monkeypatch: pytest.MonkeyPatch, respx_mock: respx.Router
+    monkeypatch: pytest.MonkeyPatch, httpx2_mock: respx.Router
 ) -> None:
     """A dry run reports the pages it would fill in and writes nothing."""
     asyncio.run(
@@ -203,7 +203,7 @@ def test_backfill_github_ids_dry_run(
     monkeypatch.setattr(config, "github_app_id", APP_ID)
     monkeypatch.setattr(config, "github_app_private_key", SAMPLE_PRIVATE_KEY)
     mock_github_app_repository(
-        respx_mock,
+        httpx2_mock,
         owner="lsst-sqre",
         repo="demo",
         installation_id=INSTALLATION_ID,
