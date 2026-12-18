@@ -30,13 +30,11 @@ from .dependencies.requestcontext import context_dependency
 from .handlers.external import external_router
 from .handlers.internal import internal_router
 from .handlers.v1 import v1_router
-from .sentry import init_sentry, make_traces_sampler
+from .sentry import init_sentry
 
 __all__ = ["app", "config"]
 
-init_sentry(
-    traces_sampler=make_traces_sampler(config.sentry_traces_sample_rate)
-)
+init_sentry(exclude_events_endpoints=True)
 
 
 @asynccontextmanager

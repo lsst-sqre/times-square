@@ -39,7 +39,7 @@ dependencies = [
     "mdformat",
     "mdformat-gfm",
     "PyYAML",
-    "sentry-sdk",
+    "sentry-sdk>=3.1,<4",
     "sse-starlette",
     "nbstripout>=0.8.1",
     "python-dateutil>=2.9.0.post0",
@@ -213,3 +213,6 @@ extend-exclude = [
 [tool.ruff.lint.isort]
 known-first-party = ["timessquare", "tests"]
 known-third-party = ["alembic"]
+
+[tool.uv.sources]
+safir = { git = "https://github.com/lsst-sqre/safir", branch = "tickets/DM-57358" }

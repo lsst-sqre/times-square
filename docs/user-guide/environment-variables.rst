@@ -33,7 +33,6 @@ See the `Phalanx documentation for Times Square <https://phalanx.lsst.io/applica
 .. envvar:: TS_ENVIRONMENT_NAME
 
    (string) The name of the Rubin Science Platform environment.
-   This is used as the Sentry environment.
 
 .. envvar:: TS_GAFAELFAWR_TOKEN
 
@@ -80,7 +79,17 @@ See the `Phalanx documentation for Times Square <https://phalanx.lsst.io/applica
 
    (string) A comma-separated list of GitHub organizations that Times Square will sync notebooks from. This is used to filter out incidental GitHub App installations from the general public.
 
-.. envvar:: TS_SENTRY_TRACES_SAMPLE_RATE
+.. envvar:: SENTRY_DSN
 
-   (float) The percentage of transactions to send to Sentry, expressed as a float between 0 and 1. 0 means send no traces, 1 means send every trace.
+   (secret string, optional) The DSN for sending events to Sentry.
+   If this is not set, Sentry is not enabled.
+
+.. envvar:: SENTRY_ENVIRONMENT
+
+   (string) The name of the Rubin Science Platform environment, used as the Sentry environment.
+   Required if :envvar:`SENTRY_DSN` is set.
+
+.. envvar:: SENTRY_TRACES_SAMPLE_RATE
+
+   (float, default: 0) The fraction of traces to send to Sentry, expressed as a float between 0 and 1. 0 means send no traces, 1 means send every trace.
 
