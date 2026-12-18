@@ -1,7 +1,11 @@
 """Tests for the Sentry SDK configuration.
 
-These are regression tests for DM-55927. The bound they pin, and why it
-exists, is documented on `timessquare.sentry.SENTRY_MAX_VALUE_LENGTH`.
+These are regression tests for DM-55927, in which errors raised while a large
+notebook was in the local variables of stack frames produced events too large
+for Sentry to accept. Two things now keep those events small: Safir's
+`~safir.sentry.initialize_sentry` does not send the values of local variables,
+and `timessquare.sentry.SENTRY_MAX_VALUE_LENGTH` bounds every string that is
+sent.
 """
 
 from __future__ import annotations
@@ -19,15 +23,12 @@ import respx
 import sentry_sdk
 from httpx2 import AsyncClient
 from safir.sentry import before_send_handler
-from safir.testing.sentry import Captured, capture_events_fixture
-from safir.testing.sentry import TestTransport as SentryTestTransport
+from safir.testing.sentry import Captured, capture_sentry
+from sentry_sdk.integrations.logging import LoggingIntegration
 
+from timessquare import __version__
 from timessquare.config import config
-from timessquare.sentry import (
-    SENTRY_MAX_VALUE_LENGTH,
-    init_sentry,
-    make_traces_sampler,
-)
+from timessquare.sentry import SENTRY_MAX_VALUE_LENGTH, init_sentry
 
 from .support.github import DATA
 from .support.noteburst import NOTEBURST_URL, queued_job_response
@@ -45,15 +46,16 @@ headroom rather than at the point where real events start being dropped.
 MIN_IPYNB_SIZE = 100_000
 """Smallest notebook `_large_ipynb` may return, in bytes.
 
-The unbounded event only grows past `MAX_EVENT_SIZE` once the notebook is
-larger than roughly 47 KB, so a filler that silently shrank below that would
-leave the test passing whether or not the values are bounded.
+An event that included the local variables holding the notebook unbounded
+would only grow past `MAX_EVENT_SIZE` once the notebook is larger than roughly
+47 KB, so a filler that silently shrank below that would leave the test
+passing even if local variables were sent again without a bound.
 """
 
 
 def _large_ipynb() -> str:
     """Return a notebook large enough that unbounded serialization of the
-    frame locals holding it overflows Sentry's event size limit.
+    frame locals holding it would overflow Sentry's event size limit.
     """
     notebook = json.loads((DATA / "demo.ipynb").read_text())
     filler = [
@@ -117,53 +119,63 @@ def _entrypoint_sentry_options(
     return captured
 
 
-def _iter_strings(value: Any) -> Iterator[str]:
-    """Yield every string leaf of a serialized Sentry value."""
+def _iter_strings(value: Any, path: str = "") -> Iterator[tuple[str, str]]:
+    """Yield ``(path, string)`` for every string leaf of a serialized Sentry
+    value, where ``path`` is the dotted path of keys and indexes to it.
+    """
     match value:
         case str():
-            yield value
+            yield path, value
         case dict():
-            for item in value.values():
-                yield from _iter_strings(item)
+            for key, item in value.items():
+                yield from _iter_strings(item, f"{path}.{key}")
         case list() | tuple():
-            for item in value:
-                yield from _iter_strings(item)
+            for index, item in enumerate(value):
+                yield from _iter_strings(item, f"{path}.{index}")
         case _:
             pass
 
 
-def _iter_frame_vars(event: dict[str, Any]) -> Iterator[tuple[str, str, str]]:
-    """Yield ``(function, variable, string)`` for every string in the
-    serialized local variables of every stack frame of an event.
-    """
+def _iter_frames(event: dict[str, Any]) -> Iterator[dict[str, Any]]:
+    """Yield every stack frame of every exception in an event."""
     for exception in event.get("exception", {}).get("values", []):
-        frames = exception.get("stacktrace", {}).get("frames", [])
-        for frame in frames:
-            function = frame.get("function", "<unknown>")
-            for name, value in (frame.get("vars") or {}).items():
-                for string in _iter_strings(value):
-                    yield function, name, string
+        yield from exception.get("stacktrace", {}).get("frames", [])
 
 
 @pytest.fixture
-def sentry_events(monkeypatch: pytest.MonkeyPatch) -> Captured:
-    """Capture the events the service's own Sentry client sends.
+def sentry_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Set the Sentry environment variables Phalanx gives every process.
 
-    The live client is the one an entrypoint configured at import time; only
-    its transport is swapped out, so every option governing how an event is
-    serialized stays exactly as the service set it. That is what makes this a
-    regression test: nothing here re-states a limit, so if the service stops
-    bounding the values it serializes, the captured events stop being bounded
-    too.
-
-    Which entrypoint won the import race is deliberately not this fixture's
-    concern — `test_entrypoint_bounds_serialized_values` pins the bound for
-    each entrypoint separately.
+    `init_sentry` is a no-op without a DSN, so tests of what it configures
+    need a fake one.
     """
-    monkeypatch.setattr(
-        sentry_sdk.get_client(), "transport", SentryTestTransport()
-    )
-    return capture_events_fixture(monkeypatch)()
+    monkeypatch.setenv("SENTRY_DSN", "https://public@sentry.example.com/1")
+    monkeypatch.setenv("SENTRY_ENVIRONMENT", "pytest")
+    monkeypatch.setenv("SENTRY_TRACES_SAMPLE_RATE", "0.1")
+
+
+@pytest.fixture
+def sentry_events(sentry_env: None) -> Iterator[Captured]:
+    """Capture the events sent by a Sentry client that the FastAPI app's
+    `init_sentry` call configured.
+
+    `~safir.testing.sentry.capture_sentry` calls `init_sentry` and only adds
+    options that keep the client from sending anything or starting background
+    threads. Nothing here re-states a limit, so if `init_sentry` stops
+    bounding the values it serializes, the captured events stop being bounded
+    too. The previous global client is restored afterwards, and the
+    breadcrumbs recorded during the test are discarded.
+    """
+    with capture_sentry(
+        init_sentry, exclude_events_endpoints=True
+    ) as captured:
+        try:
+            yield captured
+        finally:
+            # Breadcrumbs live on the isolation scope, which outlives the
+            # client. Left in place, they would be attached to the events of
+            # the next test that uses this fixture.
+            sentry_sdk.get_isolation_scope().clear_breadcrumbs()
 
 
 @pytest.mark.asyncio
@@ -199,16 +211,26 @@ async def test_noteburst_error_event_size_is_bounded(
     assert len(sentry_events.errors) == 1
     event = sentry_events.errors[0]
 
+    # The notebook is held in local variables, which are not sent.
+    assert [
+        f.get("function") for f in _iter_frames(event) if "vars" in f
+    ] == []
+
+    # Everything else is bounded. Contexts are skipped because the
+    # before_send handler adds them after the bound is applied.
     oversized = [
-        (function, name, len(string))
-        for function, name, string in _iter_frame_vars(event)
-        if len(string) > SENTRY_MAX_VALUE_LENGTH
+        (path, len(string.encode()))
+        for path, string in _iter_strings(
+            {k: v for k, v in event.items() if k != "contexts"}
+        )
+        if len(string.encode()) > SENTRY_MAX_VALUE_LENGTH
     ]
     assert oversized == []
 
     assert len(json.dumps(event).encode()) < MAX_EVENT_SIZE
 
 
+@pytest.mark.usefixtures("sentry_env")
 @pytest.mark.parametrize(
     ("module_name", "tracing_check"),
     [
@@ -220,8 +242,8 @@ async def test_noteburst_error_event_size_is_bounded(
         pytest.param(
             "timessquare.worker.main",
             lambda options: (
-                options["traces_sample_rate"]
-                == config.sentry_traces_sample_rate
+                "traces_sampler" not in options
+                and options["traces_sample_rate"] == 0.1
             ),
             id="worker",
         ),
@@ -237,47 +259,49 @@ def test_entrypoint_bounds_serialized_values(
 
     The bug this pins is asymmetric by nature: an entrypoint that stopped
     going through `init_sentry` would keep reporting oversized events even
-    though the other entrypoint, and every assertion made against the live
-    client, still looked correct.
+    though the other entrypoint, and every assertion made against the
+    captured events, still looked correct. The same goes for Safir's default
+    of not sending the values of local variables, which keeps the notebooks
+    in them out of events.
     """
     options = _entrypoint_sentry_options(monkeypatch, module_name)
 
     assert options["max_value_length"] == SENTRY_MAX_VALUE_LENGTH
-    assert options["dsn"] == config.sentry_dsn
-    assert options["environment"] == config.environment_name
+    assert options["dsn"] == "https://public@sentry.example.com/1"
+    assert options["environment"] == "pytest"
+    assert options["release"] == __version__
     assert options["before_send"] is before_send_handler
+    assert options["data_collection"]["stack_frame_variables"] is False
+    assert any(
+        isinstance(i, LoggingIntegration) for i in options["integrations"]
+    )
     assert tracing_check(options)
 
 
-def test_init_sentry_applies_shared_options(
+@pytest.mark.usefixtures("sentry_env")
+def test_init_sentry_excludes_events_endpoints(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The helper owns every option both processes must configure alike."""
+    """The FastAPI app never traces the SSE events endpoints."""
     captured = _capture_sentry_init(monkeypatch)
 
-    init_sentry()
+    init_sentry(exclude_events_endpoints=True)
 
-    assert captured["dsn"] == config.sentry_dsn
-    assert captured["environment"] == config.environment_name
-    assert captured["before_send"] is before_send_handler
-    assert captured["max_value_length"] == SENTRY_MAX_VALUE_LENGTH
+    sampler = captured["traces_sampler"]
+    events_path = f"{config.path_prefix}/v1/pages/demo/events"
+    assert sampler({"asgi_scope": {"path": events_path}}) == 0
+    pages_path = f"{config.path_prefix}/v1/pages/demo"
+    assert sampler({"asgi_scope": {"path": pages_path}}) == 0.1
+    assert sampler({}) == 0.1
 
 
-@pytest.mark.parametrize(
-    "tracing",
-    [
-        pytest.param({"traces_sampler": make_traces_sampler(0.1)}, id="api"),
-        pytest.param({"traces_sample_rate": 0.1}, id="worker"),
-    ],
-)
-def test_init_sentry_forwards_per_process_options(
-    monkeypatch: pytest.MonkeyPatch, tracing: dict[str, Any]
+def test_init_sentry_without_dsn_is_disabled(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Each process contributes its own tracing option as an argument."""
+    """Without ``SENTRY_DSN``, `init_sentry` leaves Sentry uninitialized."""
+    monkeypatch.delenv("SENTRY_DSN", raising=False)
     captured = _capture_sentry_init(monkeypatch)
 
-    init_sentry(**tracing)
+    init_sentry(exclude_events_endpoints=True)
 
-    for name, value in tracing.items():
-        assert captured[name] is value
-    assert captured["max_value_length"] == SENTRY_MAX_VALUE_LENGTH
+    assert captured == {}

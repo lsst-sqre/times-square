@@ -38,7 +38,7 @@ from .functions import (
     scheduled_page_run,
 )
 
-init_sentry(traces_sample_rate=config.sentry_traces_sample_rate)
+init_sentry()
 
 
 async def startup(ctx: dict[Any, Any]) -> None:
