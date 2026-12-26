@@ -63,6 +63,9 @@ In particular, **don't** prefix the tag with ``v``.
 
 The `ci.yaml`_ GitHub Actions workflow uploads the new release to Docker Hub.
 
+Version tags and published releases are immutable: a tag can't be moved or deleted after it is pushed, and a release can't be edited after it is published.
+If a release needs a fix, make a new release with a new version.
+
 3. Create a GitHub release
 --------------------------
 
