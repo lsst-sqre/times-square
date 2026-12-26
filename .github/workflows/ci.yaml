@@ -24,6 +24,10 @@ env:
   release:
     types: [published]
 
+# Jobs get a read-only token by default. A job that needs more declares it.
+permissions:
+  contents: read
+
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -61,6 +65,13 @@ jobs:
       queue: max
     uses: lsst-sqre/multiplatform-build-and-push/.github/workflows/build.yaml@v4
     needs: [lint, test]
+    # The called workflow declares these permissions, so the caller has to
+    # grant all of them. packages: write pushes the image to ghcr.io.
+    permissions:
+      actions: write
+      contents: read
+      packages: write
+      statuses: read
     with:
       images: ghcr.io/${{ github.repository }}
       # Always build so the required `build / manifest` check reports on
@@ -73,7 +84,6 @@ jobs:
         ${{ (github.event_name == 'release' && github.event.action == 'published')
             || startsWith(github.head_ref, 'tickets/')
             || startsWith(github.head_ref, 't/') }}
-    secrets: inherit
 
   docs:
     runs-on: ubuntu-latest

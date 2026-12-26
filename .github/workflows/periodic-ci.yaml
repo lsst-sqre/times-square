@@ -16,6 +16,10 @@ env:
     - cron: "0 12 * * 1"
   workflow_dispatch: {}
 
+# Jobs get a read-only token by default. A job that needs more declares it.
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
