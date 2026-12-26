@@ -34,10 +34,12 @@ jobs:
     timeout-minutes: 5
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
 
@@ -49,10 +51,12 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
 
@@ -63,7 +67,7 @@ jobs:
     concurrency:
       group: docker
       queue: max
-    uses: lsst-sqre/multiplatform-build-and-push/.github/workflows/build.yaml@v4
+    uses: lsst-sqre/multiplatform-build-and-push/.github/workflows/build.yaml@770543c84e2ce865d26e958c29542ea4a37d9c58 # v4.0.2
     needs: [lint, test]
     # The called workflow declares these permissions, so the caller has to
     # grant all of them. packages: write pushes the image to ghcr.io.
@@ -96,10 +100,11 @@ jobs:
       HAS_OOK_TOKEN: ${{ secrets.OOK_TOKEN != '' }}
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Ensure the documentation gets the right version.
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Update package lists
         run: sudo apt-get update
@@ -108,7 +113,7 @@ jobs:
         run: sudo apt install -y graphviz
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
 
@@ -118,7 +123,7 @@ jobs:
           OOK_TOKEN: ${{ secrets.OOK_TOKEN }}
 
       - name: Upload to Docverse
-        uses: lsst-sqre/docverse-upload@v2
+        uses: lsst-sqre/docverse-upload@571dda5f75c48a0c3120be55a62c47e51ba9a987 # v2.0.0
         with:
           org: rubin
           project: times-square
