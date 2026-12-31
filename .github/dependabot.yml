@@ -13,6 +13,28 @@ updates:
         patterns:
           - "*"
 
+  # The "uv" ecosystem updates pyproject.toml and uv.lock together. These
+  # updates cover the dependencies that pyproject.toml names. A package that
+  # is only in uv.lock changes with a security update or with
+  # "make update-deps".
+  #
+  # These updates can raise the "uv" pin in uv.lock. The uv version that the
+  # workflows (UV_VERSION) and the Dockerfile install does not follow it:
+  # only "make update-deps" changes those. Nothing compares the versions.
+  - package-ecosystem: "uv"
+    directory: "/"
+    versioning-strategy: "increase-if-necessary"
+    schedule:
+      interval: "monthly"
+      time: "03:00"
+      timezone: "America/New_York"
+    cooldown:
+      default-days: 7
+    groups:
+      uv:
+        patterns:
+          - "*"
+
   - package-ecosystem: "docker"
     directory: "/"
     schedule:
