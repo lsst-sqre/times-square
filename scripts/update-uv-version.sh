@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Update uv version references based on the frozen version from uv.lock.
+# Update the uv version references in the workflows and the Dockerfile.
 
 # Bash "strict mode", to help catch problems and bugs in the shell script.
 # Every bash script you write should include this. See
