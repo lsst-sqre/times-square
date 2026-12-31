@@ -29,3 +29,22 @@ updates:
         update-types:
           - "version-update:semver-major"
           - "version-update:semver-minor"
+
+  # The "pre-commit" ecosystem updates the hooks in .pre-commit-config.yaml,
+  # which prek runs. It updates the "rev" of each hook repository: the commit
+  # and the tag in its "frozen" comment.
+  #
+  # These updates can move the uv-lock hook to a newer uv release than the
+  # one in UV_VERSION. Nothing compares the versions.
+  - package-ecosystem: "pre-commit"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+      time: "03:00"
+      timezone: "America/New_York"
+    cooldown:
+      default-days: 7
+    groups:
+      pre-commit:
+        patterns:
+          - "*"
