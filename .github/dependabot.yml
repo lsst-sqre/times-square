@@ -6,6 +6,8 @@ updates:
       interval: "monthly"
       time: "03:00"
       timezone: "America/New_York"
+    cooldown:
+      default-days: 7
     groups:
       github-actions:
         patterns:
@@ -17,6 +19,8 @@ updates:
       interval: "monthly"
       time: "03:00"
       timezone: "America/New_York"
+    cooldown:
+      default-days: 7
     groups:
       docker:
         patterns:
