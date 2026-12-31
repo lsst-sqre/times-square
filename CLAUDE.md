@@ -32,10 +32,17 @@ Other sessions:
 uv run --only-group=nox nox -s cli -- <args>                       # run the times-square CLI against containers
 uv run --only-group=nox nox -s create-migration -- "Message."      # autogenerate an Alembic migration
 uv run --only-group=nox nox -s scriv-create                        # create a changelog fragment in changelog.d/
-make update                                # upgrade pinned dependencies (uv lock --upgrade, prek autoupdate)
+make update                                # upgrade pinned dependencies and hook pins (make update-deps), then make init
 ```
 
 Every user-visible change needs a scriv changelog fragment in `changelog.d/`.
+
+### Hooks and dependency updates
+
+- prek runs the hooks in `.pre-commit-config.yaml` (`ruff-check`, `ruff-format`, pre-commit-hooks, and `uv-lock`). Each hook repository is pinned to a commit SHA with a `# frozen: <tag>` comment. A pinned hook still installs its tool from PyPI, so the pin covers the hook repository only.
+- Update the pins with `make update-deps` (`prek autoupdate --freeze --cooldown-days 7`, with the `--exclude-tag` patterns in `PREK_EXCLUDE_TAGS` that skip pre-release tags). **Never run a plain `prek autoupdate`**, which puts tags back and takes pre-releases.
+- `make update-deps` also runs `uv lock --upgrade` and `scripts/update-uv-version.sh` (`UV_VERSION` in the workflows, the uv image in the `Dockerfile`). The seven-day wait covers the hooks only, not `uv.lock`.
+- Dependabot opens monthly grouped pull requests for the GitHub Actions, the Docker base image and `pre-commit` (the hook pins, commit and comment together). Each waits seven days before it takes a release; security updates don't wait. Dependabot has no entry for the Python dependencies: they move with `make update-deps` or a security update.
 
 ## Architecture
 
