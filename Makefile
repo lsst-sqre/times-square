@@ -4,7 +4,7 @@ help:
 	@echo "make init - Set up dev environment"
 	@echo "make run - Start a local development instance"
 	@echo "make update - Update pinned dependencies and hooks and run make init"
-	@echo "make update-deps - Update pinned dependencies and hooks"
+	@echo "make update-deps - Update pinned dependencies and hooks (releases at least 7 days old)"
 
 .PHONY: init
 init:
