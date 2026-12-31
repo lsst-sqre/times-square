@@ -155,7 +155,10 @@ To keep the release, exempt the package for now and pin it, in one commit:
    The pin is needed.
    An exempt package gets its newest release with no wait, so without the pin a later ``make update-deps`` could take a release that is newer than the one you checked.
 
-3. Open an issue to remove both, and link it in the :file:`Makefile` comment.
+3. Run ``uv lock`` and commit :file:`uv.lock` with the two files.
+   :file:`uv.lock` records the constraint, and ``uv lock --check`` and ``uv sync --locked`` fail until it does.
+
+4. Open an issue to remove both, and link it in the :file:`Makefile` comment.
 
 When the release is seven days old, delete the ``+=`` line and the constraint, and run ``make update-deps``.
 
