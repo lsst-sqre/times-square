@@ -1,14 +1,18 @@
 # This is a separate run of the Python test suite that runs from a schedule,
-# doesn't cache the nox environment, and updates pinned dependencies first.
-# The purpose is to test compatibility with the latest versions of
-# dependencies.
+# doesn't cache the nox environment, and updates pinned dependencies first
+# with "make update-deps". The purpose is to test compatibility with new
+# releases of dependencies. That target takes the newest release that is at
+# least seven days old, and the newest release of the packages listed in
+# UV_COOLDOWN_EXEMPT in the Makefile.
 
 name: Periodic CI
 
 env:
   # Current supported uv version. The uv documentation recommends pinning
-  # this. The version should match the version used in .pre-commit-config.yaml
-  # and frozen in uv.lock.
+  # this. "make update-deps" sets it to the uv release that uv.lock and the
+  # uv-lock hook in .pre-commit-config.yaml then use. Dependabot can move the
+  # uv in uv.lock and the hook on its own; this value then stays behind until
+  # the next "make update-deps". No job compares the versions.
   UV_VERSION: "0.13.13"
 
 "on":
@@ -16,16 +20,22 @@ env:
     - cron: "0 12 * * 1"
   workflow_dispatch: {}
 
+# Jobs get a read-only token by default. A job that needs more declares it.
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
 
@@ -39,7 +49,7 @@ jobs:
 
       - name: Report status
         if: failure()
-        uses: ravsamhq/notify-slack-action@v2
+        uses: ravsamhq/notify-slack-action@be814b201e233b2dc673608aa46e5447c8ab13f2 # 2.5.0
         with:
           status: ${{ job.status }}
           notify_when: "failure"
