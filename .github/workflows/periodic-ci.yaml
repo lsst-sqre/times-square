@@ -1,7 +1,9 @@
 # This is a separate run of the Python test suite that runs from a schedule,
-# doesn't cache the nox environment, and updates pinned dependencies first.
-# The purpose is to test compatibility with the latest versions of
-# dependencies.
+# doesn't cache the nox environment, and updates pinned dependencies first
+# with "make update-deps". The purpose is to test compatibility with new
+# releases of dependencies. That target takes the newest release that is at
+# least seven days old, and the newest release of the packages listed in
+# UV_COOLDOWN_EXEMPT in the Makefile.
 
 name: Periodic CI
 
